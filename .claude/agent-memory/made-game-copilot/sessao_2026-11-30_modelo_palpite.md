@@ -52,4 +52,9 @@ editorShell.js: `autoTexts`/`syncAutoTexts` no módulo do jogo (index.js) e
 o 3º parâmetro `prevAuto` de reconcileModelTexts (troca de modelo).
 Regra diz "contra o computador, outro jogador ou ambos" (texto do usuário),
 embora por enquanto só exista o modo contra o computador.
+Objetivo (corrigido pelo usuário, no singular): "Por meio de palpites,
+adivinhar a palavra secreta usando o menor número de dicas possível, obtendo
+mais pontos do que o computador." — o objetivo do modelo de texto original
+("adivinhar o maior número de palavras secretas...") foi considerado errado;
+versões antigas ficam em OLD_DEFAULT_TEXTS para migrar jogos já salvos.
 

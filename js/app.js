@@ -11,7 +11,7 @@ import { gameTourMethods } from './core/gameTour.js?v=12';
 import { getGame } from './games/registry.js?v=1';
 import './games/codigo-secreto/index.js?v=15';
 import './games/descarte/index.js?v=42';
-import './games/palpite/index.js?v=4';
+import './games/palpite/index.js?v=5';
 
 // Métodos que pertencem ao modelo de jogo ativo ("Código Secreto" e
 // "Descarte a Carta" hoje). app.js não implementa o comportamento: delega para o

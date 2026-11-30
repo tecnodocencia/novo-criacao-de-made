@@ -146,19 +146,24 @@ export function buildTexts(cards) {
     const subjects = listPt(names);
     return {
         regra: `Adivinhar a ${RED('palavra secreta')} por meio de palpites de acordo com os assuntos ${RED(subjects)}, com base em dicas numeradas de ${RED(`1 a ${total}`)}${loseNote}, avançando na pontuação contra o computador, outro jogador ou ambos.`,
-        objetivo: 'Por meio de palpites, adivinhar o maior número de palavras secretas, obtendo o maior número de pontos.',
+        // No Palpite os pontos vêm de acertar com poucas dicas (não de acertar
+        // muitas palavras) e quem disputa os pontos é o computador.
+        objetivo: 'Por meio de palpites, adivinhar a palavra secreta usando o menor número de dicas possível, obtendo mais pontos do que o computador.',
         enunciado: `As palavras secretas estão relacionadas com os conteúdos de ${RED(area ? `${area} sobre ${subjects}` : subjects)}. Adivinhe a palavra correta por meio de palpites a partir das dicas de ${RED(`1 a ${total}`)} que você escolher.`,
         explicacao: '• Escolha a dica.<br>• Leia o texto da dica.<br>• Digite seu palpite.<br>• Verifique se você acertou a palavra secreta.<br>• Caso não tenha acertado, reinicie o processo.<br>• Caso tenha acertado, confira a pontuação.'
     };
 }
 
-// Textos padrão da primeira versão do Palpite: jogos criados com eles também
-// passam a usar os textos novos (só se o professor não os tiver mudado).
+// Textos padrão de versões anteriores do Palpite: jogos criados com eles
+// também passam a usar os textos atuais (só se o professor não os tiver mudado).
 const OLD_DEFAULT_TEXTS = {
-    regra: 'O computador sorteia um dos 4 assuntos e esconde uma palavra secreta. Escolha o número de uma dica, leia a dica e dê o seu palpite. Se errar, escolha outra dica. Pontuação: quanto menos dicas você usar, mais pontos ganha. Com 5 dicas: acertou na 1ª dica, 10 pontos; na 2ª, 8; na 3ª, 6; na 4ª, 3; na 5ª, 1; não acertou, 0. Os pontos que você não ganhar ficam com o computador. Perder a vez: quando as palavras têm mais de 5 dicas, um dos números é "Perder a vez": você não recebe dica e não pode dar palpite nessa escolha. Jogue pelo menos 3 palavras. Depois disso, você pode encerrar a partida quando quiser.',
-    objetivo: 'Descobrir as palavras secretas usando o menor número de dicas e terminar a partida com mais pontos do que o computador.',
-    enunciado: 'Escolha o número de uma dica, leia com atenção e digite a palavra secreta do assunto sorteado. Acentos, letras maiúsculas e espaços não importam, mas a palavra precisa estar escrita corretamente.',
-    explicacao: '• Veja qual assunto o computador sorteou. • Escolha um número para revelar uma dica. • Leia a dica e digite o seu palpite. • Se errar, escolha outra dica. • Quanto antes você acertar, mais pontos ganha. • Depois de 3 palavras, você pode encerrar a partida quando quiser.'
+    regra: ['O computador sorteia um dos 4 assuntos e esconde uma palavra secreta. Escolha o número de uma dica, leia a dica e dê o seu palpite. Se errar, escolha outra dica. Pontuação: quanto menos dicas você usar, mais pontos ganha. Com 5 dicas: acertou na 1ª dica, 10 pontos; na 2ª, 8; na 3ª, 6; na 4ª, 3; na 5ª, 1; não acertou, 0. Os pontos que você não ganhar ficam com o computador. Perder a vez: quando as palavras têm mais de 5 dicas, um dos números é "Perder a vez": você não recebe dica e não pode dar palpite nessa escolha. Jogue pelo menos 3 palavras. Depois disso, você pode encerrar a partida quando quiser.'],
+    objetivo: [
+        'Descobrir as palavras secretas usando o menor número de dicas e terminar a partida com mais pontos do que o computador.',
+        'Por meio de palpites, adivinhar o maior número de palavras secretas, obtendo o maior número de pontos.'
+    ],
+    enunciado: ['Escolha o número de uma dica, leia com atenção e digite a palavra secreta do assunto sorteado. Acentos, letras maiúsculas e espaços não importam, mas a palavra precisa estar escrita corretamente.'],
+    explicacao: ['• Veja qual assunto o computador sorteou. • Escolha um número para revelar uma dica. • Leia a dica e digite o seu palpite. • Se errar, escolha outra dica. • Quanto antes você acertar, mais pontos ganha. • Depois de 3 palavras, você pode encerrar a partida quando quiser.']
 };
 
 // Atualiza os textos que ainda são automáticos: vazios, iguais ao texto
@@ -175,7 +180,7 @@ export function refreshAutoTexts(game, beforeCards = null) {
         const cur = plainText(game[k]);
         const target = plainText(now[k]);
         if (cur === target) return;
-        const isAuto = !cur || (prev && cur === plainText(prev[k])) || cur === plainText(OLD_DEFAULT_TEXTS[k]);
+        const isAuto = !cur || (prev && cur === plainText(prev[k])) || OLD_DEFAULT_TEXTS[k].some(t => cur === plainText(t));
         if (isAuto) {
             game[k] = now[k];
             changed = true;

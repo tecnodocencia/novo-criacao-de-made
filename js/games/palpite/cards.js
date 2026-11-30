@@ -5,7 +5,7 @@
 // Frente e verso seguem o bloco Aparência (imagem, zoom/posição e cor de
 // fundo, ver js/core/cardStyle.js) no modo 'fit' (imagem inteira, sem cortes).
 import { getCardVisual, cardBgCss } from '../../core/cardStyle.js?v=2';
-import { clueToHtml } from './model.js?v=3';
+import { clueToHtml } from './model.js?v=4';
 
 export const DEFAULT_FRONT = 'imagens/frente/frente01.png';
 export const DEFAULT_BACK = 'imagens/verso/Cópia de Trás da Carta - Matemática 1.png';
