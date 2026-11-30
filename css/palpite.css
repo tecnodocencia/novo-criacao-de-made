@@ -234,7 +234,7 @@
 
 /* ---------------- Cartas (cards.js) ---------------- */
 .pl-word-card {
-    --pl-word-w: clamp(150px, 15vw, 220px);
+    --pl-word-w: clamp(150px, min(15vw, 27vh), 240px);
     position: relative;
     flex-shrink: 0;
     width: var(--pl-word-w);
@@ -311,11 +311,11 @@
 .pl-word-card.is-small .pl-word-count { font-size: calc(8px * var(--card-font-scale, 1)); }
 
 .pl-clue-cards {
-    --pl-clue-w: clamp(56px, 5.4vw, 80px);
+    --pl-clue-w: clamp(56px, min(5.4vw, 9.6vh), 88px);
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 10px;
+    gap: clamp(8px, 0.9vw, 16px);
 }
 .pl-clue-card {
     position: relative;
@@ -384,7 +384,7 @@
 .pl-clue-card.is-unused .pl-clue-front { opacity: 0.55; border-style: dashed; }
 .pl-clue-cards.is-dealing .pl-clue-card { animation: pl-deal 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both; animation-delay: calc(var(--i) * 70ms); }
 
-.pl-revealed { display: flex; flex-direction: column; gap: 0.5rem; }
+.pl-revealed { display: flex; flex-direction: column; gap: clamp(0.5rem, 1vh, 0.8rem); }
 .pl-revealed-item {
     display: flex;
     align-items: flex-start;
@@ -426,14 +426,20 @@
 .pl-clue-cards.is-static .pl-clue-card:hover { transform: none; }
 
 /* ---------------- Mesa da partida ---------------- */
-.pl-layout { min-height: 0; }
+.pl-layout {
+    min-height: 0;
+    /* Espaçamentos que acompanham o aparelho (largura + altura da tela):
+       ~14px no celular, ~27px num notebook 1366x768, ~36px em 1920x1080. */
+    --pl-gap: clamp(0.875rem, 1.1vw + 1.6vh, 2.75rem);
+    --pl-gap-sm: clamp(0.625rem, 0.5vw + 1vh, 1.5rem);
+}
 .pl-side {
     width: clamp(250px, 24vw, 340px);
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-    padding: 1rem;
+    gap: clamp(0.75rem, 1.4vh, 1.25rem);
+    padding: clamp(1rem, 1.4vw, 1.5rem);
     background: #ffffff;
     border-right: 1px solid #cbd5e1;
     overflow-y: auto;
@@ -493,15 +499,33 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-    padding: 0.75rem 1.25rem 1rem;
+    gap: var(--pl-gap);
+    padding: clamp(0.75rem, 1.6vh, 1.5rem) clamp(1rem, 2vw, 2.5rem) clamp(1rem, 2.4vh, 2rem);
     overflow-y: auto;
 }
+/* Palco: computador, cartas e palpite ocupam o espaço abaixo do enunciado.
+   Entre eles, .pl-spacer cresce com o espaço livre da tela — de 1× até 3× o
+   espaçamento base (--pl-gap) —, e o que passar disso fica dividido acima e
+   abaixo do grupo (justify-content: center). Assim, quanto maior a tela, mais
+   espaçados os componentes, sem exagero em telas muito altas. */
+.pl-stage {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.pl-spacer {
+    flex: 1 1 0;
+    min-height: var(--pl-gap);
+    max-height: calc(var(--pl-gap) * 3);
+}
+.pl-guess-area { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; width: 100%; }
 .pl-enunciado {
+    /* Largura do próprio texto (até 48rem), centralizada no espaço que sobra
+       ao lado dos botões Salvar Jogo / Voltar, que ficam no canto direito. */
     align-self: center;
-    width: 100%;
     max-width: 48rem;
-    margin-right: 7rem;
+    margin-right: max(7rem, 240px);
     padding: 0.4rem 1rem;
     border-radius: 1rem;
     border: 1px solid #e2e8f0;
@@ -509,11 +533,11 @@
     text-align: center;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
-.pl-host { display: flex; align-items: center; gap: 0.75rem; align-self: center; width: 100%; max-width: 54rem; }
+.pl-host { display: flex; align-items: center; gap: var(--pl-gap-sm); align-self: center; width: 100%; max-width: 58rem; }
 .pl-host-avatar {
     flex-shrink: 0;
-    width: 52px;
-    height: 52px;
+    width: clamp(48px, 3.4vw, 62px);
+    height: clamp(48px, 3.4vw, 62px);
     border-radius: 18px;
     background: #334155;
     color: #ffffff;
@@ -528,12 +552,12 @@
     position: relative;
     flex: 1;
     min-width: 0;
-    padding: 0.7rem 1.1rem;
+    padding: clamp(0.7rem, 1.2vh, 1rem) clamp(1.1rem, 1.4vw, 1.5rem);
     border-radius: 18px;
     border: 2px solid #e2e8f0;
     background: #ffffff;
     color: #1e293b;
-    font-size: 0.95rem;
+    font-size: clamp(0.95rem, 0.3vw + 0.8rem, 1.15rem);
     font-weight: 700;
     line-height: 1.35;
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
@@ -561,13 +585,13 @@
     display: flex;
     align-items: flex-start;
     justify-content: center;
-    gap: 1.5rem;
+    gap: clamp(1.25rem, 2.6vw, 3.5rem);
     width: 100%;
-    max-width: 62rem;
+    max-width: 66rem;
     align-self: center;
 }
 .pl-board-card { flex-shrink: 0; }
-.pl-board-main { flex: 1; min-width: 0; max-width: 40rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.pl-board-main { flex: 1; min-width: 0; max-width: 42rem; display: flex; flex-direction: column; gap: var(--pl-gap-sm); }
 .pl-step-label {
     display: flex;
     align-items: center;
@@ -595,11 +619,11 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.625rem;
+    gap: var(--pl-gap-sm);
     width: 100%;
-    max-width: 54rem;
+    max-width: 58rem;
     align-self: center;
-    padding: 0.625rem;
+    padding: clamp(0.625rem, 1.2vh, 1rem);
     border-radius: 22px;
     border: 2px solid #e2e8f0;
     background: #ffffff;
@@ -656,7 +680,7 @@
 .pl-skip-btn:not(:disabled):active { transform: scale(0.97); }
 .pl-guess-btn:disabled,
 .pl-skip-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
-.pl-wrong-list { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; max-width: 54rem; align-self: center; }
+.pl-wrong-list { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; max-width: 58rem; min-height: 1.75rem; align-self: center; }
 .pl-wrong-label { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; }
 .pl-wrong-chip {
     padding: 0.2rem 0.6rem;
@@ -946,8 +970,10 @@
     .pl-round-chip { flex: 0 1 auto; max-width: 11rem; }
     .pl-actions { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 0.375rem !important; }
     .pl-actions button { padding: 0.375rem 0.25rem !important; font-size: 0.6875rem !important; letter-spacing: 0.02em !important; }
-    .pl-table { overflow: visible; padding: 0.5rem 0.75rem 1rem; }
-    .pl-enunciado { margin-right: 0; }
+    .pl-table { overflow: visible; padding: var(--pl-gap-sm) 0.75rem 1rem; }
+    .pl-stage { flex: none; }
+    .pl-spacer { max-height: none; flex: none; height: var(--pl-gap); }
+    .pl-enunciado { margin-right: 0; width: 100%; }
     .pl-board { flex-direction: column; align-items: center; }
     .pl-board-main { width: 100%; max-width: none; }
     .pl-board-main .pl-clue-cards { justify-content: center; }

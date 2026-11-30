@@ -85,10 +85,16 @@
                             <div id="palpite-enunciado-content" class="inline text-xs font-semibold text-slate-700"></div>
                         </div>
 
+                        <!-- Palco: computador, cartas e palpite. Os .pl-spacer entre eles crescem
+                             com o espaço livre da tela (até um limite), então o espaçamento
+                             acompanha o aparelho (ver .pl-stage em css/palpite.css). -->
+                        <div class="pl-stage">
                         <div class="pl-host">
                             <div class="pl-host-avatar" aria-hidden="true"><i class="fa-solid fa-robot"></i></div>
                             <div id="palpite-host-bubble" class="pl-host-bubble" role="status" aria-live="polite"></div>
                         </div>
+
+                        <div class="pl-spacer" aria-hidden="true"></div>
 
                         <div class="pl-board">
                             <div id="palpite-word-card-slot" class="pl-board-card"></div>
@@ -99,6 +105,9 @@
                             </div>
                         </div>
 
+                        <div class="pl-spacer" aria-hidden="true"></div>
+
+                        <div class="pl-guess-area">
                         <form id="palpite-guess-form" class="pl-guess" onsubmit="event.preventDefault(); app.palpiteSubmitGuess();" autocomplete="off">
                             <div class="pl-worth" title="Pontos que você ganha se acertar agora.">
                                 <span id="palpite-worth-label">Valendo</span>
@@ -111,6 +120,8 @@
                             <button id="palpite-skip-btn" type="button" onclick="app.palpiteSkipClue()" class="pl-skip-btn" title="Não sabe ainda? Escolha outra dica sem dar palpite.">Ver outra dica</button>
                         </form>
                         <div id="palpite-wrong-guesses" class="pl-wrong-list" aria-live="polite"></div>
+                        </div>
+                        </div>
 
                         <!-- Sorteio do assunto (início de cada rodada) -->
                         <div id="palpite-draw-overlay" class="pl-overlay hidden" aria-live="polite">
