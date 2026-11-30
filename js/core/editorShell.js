@@ -51,6 +51,16 @@ function resolveTextBackdrop(game) {
     return front.startsWith('imagens/frente/') ? 'nenhum' : 'claro';
 }
 
+// Escolha de modelo (Tela 1) se ajusta à altura da janela (ver
+// fitModelChoices): recalcula quando a janela muda de tamanho.
+if (typeof window !== 'undefined') {
+    let fitTimer = null;
+    window.addEventListener('resize', () => {
+        clearTimeout(fitTimer);
+        fitTimer = setTimeout(() => window.app?.fitModelChoices?.(), 120);
+    });
+}
+
 function stripHtml(html) {
     const div = document.createElement('div');
     div.innerHTML = html || '';
@@ -375,6 +385,7 @@ export const editorShellMethods = {
         if (phase === 3) {
             this.populateReviewStep();
         }
+        if (phase === 1) this._scheduleFitModelChoices();
 
         document.getElementById('creator-validation-message').classList.add('hidden');
     },
@@ -578,6 +589,7 @@ export const editorShellMethods = {
         if(!list || !this.state.editingGame) return;
         list.innerHTML = '';
         const autores = this.state.editingGame.disciplineInfo.autores || [];
+        this._scheduleFitModelChoices();
         if (!autores.length) {
             list.innerHTML = `<p class="text-xs font-bold text-rose-700"><i class="fa-solid fa-circle-info mr-1"></i>Nenhum autor adicionado ainda. Clique em "Adicionar autor".</p>`;
             return;
@@ -588,6 +600,32 @@ export const editorShellMethods = {
             chip.innerHTML = `<span>${author}</span><button type="button" onclick="app.removeAuthor(${idx})" title="Remover ${author} da lista de autores.">×</button>`;
             list.appendChild(chip);
         });
+    },
+
+    // A Tela 1 (Dados do Jogo) deve caber na janela sem barra de rolagem: as
+    // capas da escolha de modelo começam grandes (até 176px, ~19% da altura
+    // da janela) e diminuem exatamente o que faltar para caber, até um
+    // mínimo. No celular (< 768px) a tela rola de qualquer jeito e a capa usa
+    // o tamanho padrão do CSS (.model-choice-cover em index.html).
+    fitModelChoices: function() {
+        const grid = document.getElementById('model-choices');
+        const scroller = document.querySelector('#editor-aside .hero-content');
+        if (!grid || !scroller) return;
+        if (window.innerWidth < 768) {
+            grid.style.removeProperty('--model-cover-h');
+            return;
+        }
+        if (grid.offsetParent === null) return; // Tela 1 escondida: ajusta quando abrir
+        const max = Math.round(Math.min(176, Math.max(72, window.innerHeight * 0.19)));
+        const min = 52;
+        grid.style.setProperty('--model-cover-h', `${max}px`);
+        const overflow = scroller.scrollHeight - scroller.clientHeight;
+        if (overflow > 0) grid.style.setProperty('--model-cover-h', `${Math.max(min, max - overflow - 1)}px`);
+    },
+
+    _scheduleFitModelChoices: function() {
+        cancelAnimationFrame(this._fitModelRaf);
+        this._fitModelRaf = requestAnimationFrame(() => this.fitModelChoices());
     },
 
     // Destaca o card do modelo escolhido na Tela 1 (contorno, fundo e selo
@@ -651,6 +689,7 @@ export const editorShellMethods = {
         } else {
             document.getElementById('edit-game-disciplina-outro-wrap').classList.add('hidden');
         }
+        this._scheduleFitModelChoices();
     },
 
     clearDisciplinaOutro: function() {
@@ -658,6 +697,7 @@ export const editorShellMethods = {
         sel.value = sel.options[0].value;
         document.getElementById('edit-game-disciplina-outro').value = '';
         document.getElementById('edit-game-disciplina-outro-wrap').classList.add('hidden');
+        this._scheduleFitModelChoices();
     },
 
     handleSerieSelectChange: function(e) {
@@ -668,6 +708,7 @@ export const editorShellMethods = {
         } else {
             document.getElementById('edit-game-serie-outro-wrap').classList.add('hidden');
         }
+        this._scheduleFitModelChoices();
     },
 
     clearSerieOutro: function() {
@@ -675,6 +716,7 @@ export const editorShellMethods = {
         sel.value = sel.options[0].value;
         document.getElementById('edit-game-serie-outro').value = '';
         document.getElementById('edit-game-serie-outro-wrap').classList.add('hidden');
+        this._scheduleFitModelChoices();
     },
 
     handleCardImageUpload: function(side, e) {

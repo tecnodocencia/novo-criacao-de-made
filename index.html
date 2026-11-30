@@ -712,7 +712,9 @@
         #model-choices > div { position: relative; transition: border-color .2s, box-shadow .2s, background-color .2s, transform .2s; }
         #model-choices > div.cursor-pointer:hover { border-color: #6ee7b7; transform: translateY(-2px); box-shadow: 0 10px 20px rgba(15, 23, 42, 0.08); }
         /* Capa grande do modelo (só 3 modelos na grade, ver partials/core/editor-shell.html). */
-        .model-choice-cover { width: 100%; height: clamp(7rem, 12vw, 11rem); display: flex; align-items: center; justify-content: center; }
+        /* Altura da capa: --model-cover-h é calculada por fitModelChoices()
+           (js/core/editorShell.js) para a Tela 1 caber na janela sem rolar. */
+        .model-choice-cover { width: 100%; height: var(--model-cover-h, clamp(7rem, 12vw, 11rem)); display: flex; align-items: center; justify-content: center; }
         .model-choice-cover img { filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.18)); }
         .model-choice-name { margin-top: 0.6rem; font-size: 0.95rem; font-weight: 900; color: #1e293b; line-height: 1.2; }
         #model-choices > div.model-selected {
@@ -752,6 +754,19 @@
                 font-size: 14px;
                 letter-spacing: 0;
             }
+        }
+        /* Janelas baixas (notebook): espaços da escolha de modelo mais justos,
+           para sobrar altura para as capas. */
+        @media (min-width: 768px) and (max-height: 780px) {
+            #model-choices > .model-choice { padding: 0.5rem 0.75rem; }
+            #model-choices .model-choice-name { margin-top: 0.3rem; font-size: 0.85rem; }
+            #model-video-row { margin-top: 0.4rem; }
+            #model-video-row button { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+        }
+        /* Janelas bem baixas (ex.: 1280x720): quadro de autores mais compacto. */
+        @media (min-width: 768px) and (max-height: 660px) {
+            #authors-box { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+            #authors-box #edit-game-authors-list { margin-top: 0.4rem; }
         }
         /* Enunciado/Regra recolhíveis nos cards da tela inicial (dashboard.js). */
         .game-card-details > summary { list-style: none; }
@@ -2429,6 +2444,6 @@
         </div>
     </div>
 
-    <script type="module" src="js/app.js?v=104"></script>
+    <script type="module" src="js/app.js?v=105"></script>
 </body>
 </html>
