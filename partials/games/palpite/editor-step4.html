@@ -1,0 +1,138 @@
+                            <div class="rounded-[32px] border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+                                <div class="flex flex-wrap items-start justify-between gap-3">
+                                    <div class="space-y-2 flex-1 min-w-[240px]">
+                                        <p class="text-sm uppercase tracking-[0.28em] text-slate-500 font-black">Criação de Cartas</p>
+                                        <p class="text-sm text-slate-600">Cadastre a <strong>área</strong>, os <strong>4 assuntos</strong>, as <strong>palavras secretas</strong> de cada assunto e as <strong>dicas</strong> de cada palavra. O jogo monta as cartas sozinho.</p>
+                                    </div>
+                                    <button type="button" onclick="app.palpiteFillExample()" title="Preencher o bloco com um exemplo pronto de Matemática (Álgebra, Geometria, Conjunto e Número), para ver como fica e depois trocar pelo seu conteúdo." class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-black uppercase tracking-widest shadow-md shadow-sky-100 transition active:scale-[0.97]">
+                                        <i class="fa-solid fa-wand-magic-sparkles"></i> Usar exemplo de Matemática
+                                    </button>
+                                </div>
+
+                                <!-- Passo a passo + exemplo -->
+                                <div class="rounded-[28px] border border-emerald-200 bg-emerald-50 p-5 space-y-4">
+                                    <p class="text-sm font-black text-emerald-900 uppercase tracking-widest"><i class="fa-solid fa-list-ol mr-1"></i> Como montar as cartas</p>
+                                    <div class="grid grid-cols-1 xl:grid-cols-[1fr_auto] gap-5 items-center">
+                                        <ol class="space-y-3">
+                                            <li class="flex gap-3">
+                                                <span class="w-7 h-7 shrink-0 rounded-full bg-emerald-600 text-white text-sm font-black flex items-center justify-center">1</span>
+                                                <p class="text-sm text-slate-700"><strong>Escreva a área do conhecimento.</strong> Ex.: Matemática. Pode ser mais de uma, como "Matemática e Física".</p>
+                                            </li>
+                                            <li class="flex gap-3">
+                                                <span class="w-7 h-7 shrink-0 rounded-full bg-emerald-600 text-white text-sm font-black flex items-center justify-center">2</span>
+                                                <p class="text-sm text-slate-700"><strong>Escolha quantas dicas cada palavra terá</strong> (de 5 a 10). Todas as palavras usam o mesmo número de dicas.</p>
+                                            </li>
+                                            <li class="flex gap-3">
+                                                <span class="w-7 h-7 shrink-0 rounded-full bg-emerald-600 text-white text-sm font-black flex items-center justify-center">3</span>
+                                                <p class="text-sm text-slate-700"><strong>Dê nome aos 4 assuntos.</strong> Ex.: Álgebra, Geometria, Conjunto e Número.</p>
+                                            </li>
+                                            <li class="flex gap-3">
+                                                <span class="w-7 h-7 shrink-0 rounded-full bg-amber-500 text-white text-sm font-black flex items-center justify-center">4</span>
+                                                <p class="text-sm text-slate-700"><strong>Cadastre pelo menos 2 palavras secretas em cada assunto</strong> e escreva as dicas de cada uma, clicando na palavra. Ex.: Geometria → Triângulo, Quadrado.</p>
+                                            </li>
+                                        </ol>
+                                        <div class="flex items-center justify-center gap-3" aria-hidden="true">
+                                            <div class="space-y-1.5 text-right">
+                                                <span class="block text-[11px] font-black uppercase tracking-widest text-emerald-800">Assunto: Geometria</span>
+                                                <span class="block text-[11px] font-bold text-slate-600">Dica: "Tem três vértices."</span>
+                                                <span class="block text-[11px] font-bold text-slate-600">Dica: "É um polígono."</span>
+                                            </div>
+                                            <i class="fa-solid fa-arrow-right text-slate-400"></i>
+                                            <div class="w-24 h-32 rounded-xl border-2 border-slate-300 bg-white shadow flex flex-col items-center justify-center gap-1 px-2 text-center">
+                                                <span class="text-[10px] font-black uppercase tracking-widest text-emerald-700">Geometria</span>
+                                                <span class="text-3xl font-black text-[#EA3257] leading-none">?</span>
+                                                <span class="text-[10px] font-black text-slate-700">Triângulo</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <p class="text-sm text-slate-700">Na partida, o computador sorteia um assunto e uma palavra dele. O aluno escolhe o número de uma dica, lê e tenta adivinhar a palavra. <strong>Acentos, letras maiúsculas e espaços não importam</strong>, mas a palavra precisa estar escrita certo.</p>
+                                </div>
+
+                                <!-- Pontuação -->
+                                <div class="rounded-[28px] border-2 border-amber-300 bg-amber-50 p-5 flex flex-col md:flex-row gap-4">
+                                    <div class="w-11 h-11 shrink-0 rounded-2xl bg-amber-400 text-white flex items-center justify-center text-xl shadow">
+                                        <i class="fa-solid fa-ranking-star"></i>
+                                    </div>
+                                    <div class="space-y-3 flex-1 min-w-0">
+                                        <div class="space-y-1">
+                                            <p class="text-sm font-black text-amber-900 uppercase tracking-widest">Como funciona a pontuação?</p>
+                                            <p class="text-sm text-amber-900">Quanto <strong>menos dicas</strong> o aluno usar, <strong>mais pontos</strong> ganha. Os pontos que ele não ganhar em cada palavra ficam com o <strong>computador</strong>. A partida tem no mínimo <strong>3 palavras</strong>; depois disso, o aluno pode encerrar quando quiser.</p>
+                                        </div>
+                                        <div id="palpite-points-table" class="flex flex-wrap gap-2"></div>
+                                        <p id="palpite-lose-turn-note" class="text-xs font-bold text-amber-800 hidden"></p>
+                                    </div>
+                                </div>
+
+                                <!-- Prévia das cartas como ficam no jogo + tamanho da letra (os três jogos).
+                                     Desenhada por renderCardsPreview em js/games/<modelo>/editorCartas.js;
+                                     o tamanho é salvo por setCardFontScale (js/core/editorShell.js). -->
+                                <div class="rounded-[28px] border-2 border-sky-200 bg-sky-50 p-5 space-y-4">
+                                    <div class="flex flex-wrap items-center justify-between gap-4">
+                                        <div>
+                                            <p class="text-sm font-black text-slate-800"><i class="fa-solid fa-eye mr-1"></i> Prévia das cartas no jogo</p>
+                                            <p class="text-xs text-slate-600">Veja como as cartas ficam na partida e ajuste o tamanho da letra.</p>
+                                        </div>
+                                        <div class="flex items-center gap-3 w-full sm:w-auto sm:min-w-[320px]">
+                                            <span class="text-xs font-black text-slate-700 whitespace-nowrap">Tamanho da letra</span>
+                                            <span class="text-xs font-black text-slate-500" aria-hidden="true">A</span>
+                                            <input id="card-font-scale" type="range" min="70" max="160" step="5" value="100" oninput="app.setCardFontScale(this.value)" title="Tamanho da letra dentro das cartas do jogo." class="flex-1 adjust-range">
+                                            <span class="text-xl font-black text-slate-500" aria-hidden="true">A</span>
+                                            <span id="card-font-scale-value" class="adjust-value">100%</span>
+                                        </div>
+                                    </div>
+                                    <div id="cards-final-preview"></div>
+                                </div>
+
+                                <!-- Área + número de dicas -->
+                                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                                    <div class="rounded-[28px] border-2 border-slate-200 bg-slate-50 p-5 space-y-2">
+                                        <label for="palpite-area" class="text-xs font-black text-emerald-800 uppercase block tracking-widest">1. Área do conhecimento</label>
+                                        <input id="palpite-area" type="text" oninput="app.palpiteUpdateArea(event)" title="Área que aparece para o aluno durante a partida." class="w-full py-3 px-4 border-2 border-slate-200 rounded-3xl outline-none focus:border-emerald-500 transition text-sm bg-white" placeholder="Ex: Matemática">
+                                        <p class="text-xs text-slate-500">Aparece para o aluno no começo de cada partida.</p>
+                                    </div>
+                                    <div class="rounded-[28px] border-2 border-slate-200 bg-slate-50 p-5 space-y-2">
+                                        <p class="text-xs font-black text-emerald-800 uppercase tracking-widest">2. Número de dicas por palavra</p>
+                                        <div id="palpite-numdicas" class="grid grid-cols-6 gap-2" role="radiogroup" aria-label="Número de dicas por palavra"></div>
+                                        <p id="palpite-numdicas-hint" class="text-xs text-slate-500"></p>
+                                    </div>
+                                </div>
+
+                                <!-- 4 assuntos (ver renderEditorGrid em js/games/palpite/editorCartas.js) -->
+                                <div class="space-y-3">
+                                    <p class="text-xs font-black text-emerald-800 uppercase tracking-widest">3. Assuntos e palavras secretas <span class="normal-case tracking-normal font-bold text-slate-500">— clique na palavra para escrever as dicas</span></p>
+                                    <div id="palpite-subjects" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                                        <div class="palpite-subject-panel" data-subject="0">
+                                            <label for="palpite-subject-0-name" class="palpite-subject-label">Assunto 1</label>
+                                            <input id="palpite-subject-0-name" type="text" oninput="app.palpiteUpdateSubjectName(0, event)" title="Nome do assunto (ex: Álgebra)." class="palpite-subject-input" placeholder="Ex: Álgebra">
+                                            <div id="palpite-subject-0-words" class="palpite-word-grid"></div>
+                                            <button type="button" id="palpite-subject-0-add" onclick="app.palpiteAddWord(0)" title="Adicionar uma palavra secreta a este assunto." class="palpite-add-word-btn"><i class="fa-solid fa-plus"></i> Adicionar palavra</button>
+                                            <div id="palpite-subject-0-hint"></div>
+                                        </div>
+                                        <div class="palpite-subject-panel" data-subject="1">
+                                            <label for="palpite-subject-1-name" class="palpite-subject-label">Assunto 2</label>
+                                            <input id="palpite-subject-1-name" type="text" oninput="app.palpiteUpdateSubjectName(1, event)" title="Nome do assunto (ex: Geometria)." class="palpite-subject-input" placeholder="Ex: Geometria">
+                                            <div id="palpite-subject-1-words" class="palpite-word-grid"></div>
+                                            <button type="button" id="palpite-subject-1-add" onclick="app.palpiteAddWord(1)" title="Adicionar uma palavra secreta a este assunto." class="palpite-add-word-btn"><i class="fa-solid fa-plus"></i> Adicionar palavra</button>
+                                            <div id="palpite-subject-1-hint"></div>
+                                        </div>
+                                        <div class="palpite-subject-panel" data-subject="2">
+                                            <label for="palpite-subject-2-name" class="palpite-subject-label">Assunto 3</label>
+                                            <input id="palpite-subject-2-name" type="text" oninput="app.palpiteUpdateSubjectName(2, event)" title="Nome do assunto (ex: Conjunto)." class="palpite-subject-input" placeholder="Ex: Conjunto">
+                                            <div id="palpite-subject-2-words" class="palpite-word-grid"></div>
+                                            <button type="button" id="palpite-subject-2-add" onclick="app.palpiteAddWord(2)" title="Adicionar uma palavra secreta a este assunto." class="palpite-add-word-btn"><i class="fa-solid fa-plus"></i> Adicionar palavra</button>
+                                            <div id="palpite-subject-2-hint"></div>
+                                        </div>
+                                        <div class="palpite-subject-panel" data-subject="3">
+                                            <label for="palpite-subject-3-name" class="palpite-subject-label">Assunto 4</label>
+                                            <input id="palpite-subject-3-name" type="text" oninput="app.palpiteUpdateSubjectName(3, event)" title="Nome do assunto (ex: Número)." class="palpite-subject-input" placeholder="Ex: Número">
+                                            <div id="palpite-subject-3-words" class="palpite-word-grid"></div>
+                                            <button type="button" id="palpite-subject-3-add" onclick="app.palpiteAddWord(3)" title="Adicionar uma palavra secreta a este assunto." class="palpite-add-word-btn"><i class="fa-solid fa-plus"></i> Adicionar palavra</button>
+                                            <div id="palpite-subject-3-hint"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="rounded-[28px] border border-slate-200 bg-slate-50 p-4 text-center">
+                                    <p class="text-sm font-bold text-slate-600">Palavras prontas para o jogo: <span id="palpite-total-words" class="text-slate-900">0</span></p>
+                                </div>
+                            </div>

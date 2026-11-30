@@ -1,5 +1,5 @@
 // js/core/editorShell.js
-import { dbService } from '../database.js?v=7';
+import { dbService } from '../database.js?v=8';
 import { getGame } from '../games/registry.js?v=1';
 import { getCardVisual, cardBgCss, applyCardBg, FONT_SCALE_MIN, FONT_SCALE_MAX } from './cardStyle.js?v=2';
 
@@ -776,7 +776,8 @@ export const editorShellMethods = {
         const eg = this.state.editingGame;
         if (!eg) return;
         const visual = getCardVisual(eg);
-        const base = eg.model === 'Descarte a Carta' ? 'fit' : 'cover';
+        // Descarte e Palpite mostram a imagem inteira ('fit'); Código Secreto cobre a carta.
+        const base = (eg.model === 'Descarte a Carta' || eg.model === 'Palpite') ? 'fit' : 'cover';
         const urls = {
             front: eg.frontDesign || 'imagens/frente/frente01.png',
             back: eg.backDesign || 'imagens/verso/Cópia de Trás da Carta - Natureza.png'

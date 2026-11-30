@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 950 1230">
+  <!-- Capa do modelo Palpite, no mesmo estilo das capas do Código Secreto e
+       do Descarte a Carta (moldura vermelha/preta, fundo aquarelado, traço
+       vinho desenhado à mão): carta com "?", cartas numeradas das dicas e
+       uma lâmpada (a ideia do palpite). -->
+  <defs>
+    <radialGradient id="wash1" cx="0.22" cy="0.25" r="0.55">
+      <stop offset="0" stop-color="#F9C77A" stop-opacity="0.6"/>
+      <stop offset="0.45" stop-color="#F7A8C8" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#FFF4E6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="wash2" cx="0.78" cy="0.8" r="0.55">
+      <stop offset="0" stop-color="#C44B5A" stop-opacity="0.4"/>
+      <stop offset="0.4" stop-color="#7FDDA0" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#FFF4E6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="wash3" cx="0.8" cy="0.3" r="0.35">
+      <stop offset="0" stop-color="#8FD3EC" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#FFF4E6" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="11"/>
+      <feDisplacementMap in="SourceGraphic" scale="6"/>
+    </filter>
+  </defs>
+
+  <!-- Moldura externa -->
+  <rect x="0" y="0" width="950" height="1230" fill="#000"/>
+  <rect x="22" y="14" width="906" height="1202" fill="none" stroke="#FF0000" stroke-width="12"/>
+  <rect x="68" y="58" width="814" height="1108" fill="#FFF4E6"/>
+
+  <!-- Aquarela -->
+  <g filter="url(#rough)">
+    <rect x="68" y="58" width="814" height="1108" fill="url(#wash1)"/>
+    <rect x="68" y="58" width="814" height="1108" fill="url(#wash2)"/>
+    <rect x="68" y="58" width="814" height="1108" fill="url(#wash3)"/>
+  </g>
+
+  <g stroke="#6B0000" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <!-- Moldura interna desenhada à mão -->
+    <path d="M118 122 Q300 112 520 120 M118 122 Q112 600 126 1086 Q450 1100 826 1096 Q820 700 828 352" stroke-width="16"/>
+
+    <!-- Quadradinhos decorativos (canto superior direito) -->
+    <g stroke-width="9">
+      <rect x="585" y="112" width="92" height="44"/>
+      <rect x="752" y="100" width="36" height="38"/>
+      <path d="M822 58 V90 H852 V124 H882"/>
+      <path d="M800 266 H830 V234 H858 V266 H880 V300 H800 Z"/>
+      <rect x="764" y="350" width="30" height="30"/>
+    </g>
+    <!-- Quadradinhos decorativos (canto inferior esquerdo) -->
+    <g stroke-width="9">
+      <rect x="152" y="916" width="28" height="30"/>
+      <rect x="88" y="976" width="58" height="56"/>
+      <path d="M164 1044 H210 V1020 H238 V1084 H192 V1112 H164 Z"/>
+      <rect x="250" y="1090" width="108" height="34"/>
+      <path d="M68 1096 H104 V1166 M130 1130 V1166"/>
+    </g>
+  </g>
+
+  <!-- Título -->
+  <g font-family="'Comic Sans MS', 'Chalkboard SE', 'Segoe Print', cursive" font-weight="900" text-anchor="middle" fill="#6B0000" stroke="#6B0000" stroke-width="6" stroke-linejoin="round">
+    <text x="462" y="420" font-size="150" letter-spacing="-4">Palpite</text>
+  </g>
+
+  <!-- Lâmpada (a ideia do palpite) -->
+  <g transform="translate(300 215)" stroke="#6B0000" stroke-linecap="round" stroke-linejoin="round" stroke-width="10">
+    <path d="M0 -62 C-46 -62 -70 -26 -62 8 C-56 34 -32 46 -28 70 L28 70 C32 46 56 34 62 8 C70 -26 46 -62 0 -62 Z" fill="#FDE68A"/>
+    <path d="M-26 86 H26 M-20 102 H20" fill="none"/>
+    <path d="M-92 -40 L-112 -52 M-96 10 L-120 10 M92 -40 L112 -52 M96 10 L120 10 M0 -84 V-108" fill="none"/>
+  </g>
+
+  <!-- Carta da palavra secreta com "?" -->
+  <g transform="translate(470 735) rotate(-6)" stroke="#6B0000" stroke-linecap="round" stroke-linejoin="round" stroke-width="12">
+    <rect x="-130" y="-180" width="260" height="360" rx="26" fill="#FFFFFF"/>
+    <rect x="-96" y="-140" width="192" height="44" rx="22" fill="#D1FAE5" stroke-width="8"/>
+    <text x="0" y="96" font-family="'Arial Black', Arial, sans-serif" font-weight="900" font-size="230" text-anchor="middle" fill="#EA3257" stroke="#6B0000" stroke-width="8">?</text>
+  </g>
+
+  <!-- Cartas numeradas das dicas -->
+  <g stroke="#6B0000" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" font-family="'Arial Black', Arial, sans-serif" font-weight="900" text-anchor="middle">
+    <g transform="translate(210 930) rotate(-14)">
+      <rect x="-48" y="-66" width="96" height="132" rx="14" fill="#FBD9E7"/>
+      <circle cx="0" cy="0" r="30" fill="#FFFFFF"/>
+      <text x="0" y="18" font-size="48" fill="#EA3257" stroke="none">1</text>
+    </g>
+    <g transform="translate(730 930) rotate(12)">
+      <rect x="-48" y="-66" width="96" height="132" rx="14" fill="#DDF0FB"/>
+      <circle cx="0" cy="0" r="30" fill="#FFFFFF"/>
+      <text x="0" y="18" font-size="48" fill="#EA3257" stroke="none">2</text>
+    </g>
+    <g transform="translate(720 560) rotate(16)">
+      <rect x="-48" y="-66" width="96" height="132" rx="14" fill="#D6F3E0"/>
+      <circle cx="0" cy="0" r="30" fill="#FFFFFF"/>
+      <text x="0" y="18" font-size="48" fill="#EA3257" stroke="none">3</text>
+    </g>
+    <g transform="translate(220 600) rotate(-10)">
+      <rect x="-48" y="-66" width="96" height="132" rx="14" fill="#FEF3C7"/>
+      <path d="M-22 -28 L22 -28 M-22 -6 L22 -6 M-22 16 L10 16" stroke-width="8" fill="none"/>
+    </g>
+  </g>
+
+  <!-- Brilhos -->
+  <g fill="#6B0000">
+    <path d="M150 760 l8 22 22 8 -22 8 -8 22 -8 -22 -22 -8 22 -8z"/>
+    <path d="M790 760 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6z"/>
+    <path d="M470 1010 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6z"/>
+  </g>
+</svg>

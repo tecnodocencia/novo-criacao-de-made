@@ -35,5 +35,11 @@ export const state = {
     // editor (bloco "Criação de Cartas") — ver js/games/descarte/editorCartas.js.
     descarteSelectedAttr: null,
     descarteSelectedValueIdx: null,
-    descarteTempValueImage: null
+    descarteTempValueImage: null,
+    // --- Modelo "Palpite" (inspirado no Perfil) ---
+    // Partida em andamento (rodadas, pontos, palavra atual) — ver
+    // js/games/palpite/player.js. null quando não há partida.
+    palpite: null,
+    // Palavra aberta no modal de edição do bloco Criação de Cartas.
+    palpiteSelected: null
 };

@@ -118,8 +118,9 @@
                                         <select id="edit-game-model" class="w-full p-4 border-2 border-slate-200 rounded-3xl outline-none focus:border-emerald-500 transition text-sm" style="display:none;">
                                             <option value="Código Secreto">Código Secreto</option>
                                             <option value="Descarte a Carta">Descarte a Carta</option>
+                                            <option value="Palpite">Palpite</option>
                                         </select>
-                                        <div id="model-choices" class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-1">
+                                        <div id="model-choices" class="grid grid-cols-2 md:grid-cols-5 gap-2 mt-1">
                                             <div class="cursor-pointer rounded-xl border p-2 text-center" title="Modelo de jogo a ser criado. Define as regras, telas e formato das cartas." onclick="app.selectModel('Código Secreto', this)">
                                                 <div class="w-full h-14 flex items-center justify-center overflow-visible">
                                                     <img src="imagens/modelos/codigo_secreto.png" alt="Código Secreto" class="max-w-full max-h-full w-auto h-auto object-contain" />
@@ -131,6 +132,12 @@
                                                     <img src="imagens/modelos/descarte.svg" alt="Descarte a Carta" class="max-w-full max-h-full w-auto h-auto object-contain" />
                                                 </div>
                                                 <div class="text-xs font-bold mt-1">Descarte a Carta</div>
+                                            </div>
+                                            <div class="cursor-pointer rounded-xl border p-2 text-center" title="Modelo de jogo a ser criado. Jogo de adivinhação por dicas (inspirado no Perfil): 4 assuntos, palavras secretas e dicas; o aluno joga contra o computador." onclick="app.selectModel('Palpite', this)">
+                                                <div class="w-full h-14 flex items-center justify-center overflow-visible">
+                                                    <img src="imagens/modelos/palpite.svg" alt="Palpite" class="max-w-full max-h-full w-auto h-auto object-contain" />
+                                                </div>
+                                                <div class="text-xs font-bold mt-1">Palpite</div>
                                             </div>
                                             <div class="rounded-xl border p-2 text-center bg-slate-100 opacity-70 cursor-not-allowed" title="Modelo Timeline ainda está em construção." onclick="app.showNotification('O modelo Timeline ainda está em construção. Em breve estará disponível.', 'Em construção')">
                                                 <div class="w-full h-14 flex flex-col items-center justify-center gap-1 bg-slate-200 rounded-lg">
@@ -148,7 +155,7 @@
                                             </div>
                                         </div>
                                         <!-- Vídeo de cada modelo, um botão embaixo do card dele (mesmas colunas da grade acima). -->
-                                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
+                                        <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mt-2">
                                             <button type="button" onclick="app.openGameVideo('Código Secreto')" title="Veja um vídeo animado, com narração, explicando como o jogo Código Secreto funciona para o aluno." class="flex items-center justify-center gap-2 bg-[#EA3257] hover:bg-[#D12A4C] text-white px-3 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition">
                                                 <i class="fa-solid fa-circle-play"></i> Entenda o Jogo
                                             </button>

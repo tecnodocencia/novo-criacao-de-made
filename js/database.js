@@ -237,6 +237,62 @@ export const dbService = {
         if (error) throw error
     },
 
+    // --- RANKING DO PALPITE (partidas na plataforma) ---
+    // Tabela palpite_ranking (ver supabase-migrations-palpite.sql). Diferente
+    // de public_plays, não depende de link compartilhado: o Palpite, por
+    // enquanto, só é jogado na conta do professor, e cada partida guarda o
+    // nome de quem jogou. Só o dono do jogo lê, grava e apaga (RLS).
+
+    async salvarRankingPalpite({ jogoId, playerName, score, computerScore, wordsPlayed, wordsGuessed }) {
+        const { data, error } = await supabase
+            .from('palpite_ranking')
+            .insert([{
+                jogo_id: String(jogoId),
+                player_name: playerName,
+                score,
+                computer_score: computerScore,
+                words_played: wordsPlayed,
+                words_guessed: wordsGuessed
+            }])
+            .select()
+
+        if (error) throw error
+        return data?.[0] || null
+    },
+
+    async listarRankingPalpite(jogoId, limit = null) {
+        let query = supabase
+            .from('palpite_ranking')
+            .select('*')
+            .eq('jogo_id', String(jogoId))
+            .order('score', { ascending: false })
+            .order('words_played', { ascending: true })
+            .order('played_at', { ascending: true })
+        if (limit) query = query.limit(limit)
+
+        const { data, error } = await query
+        if (error) throw error
+        return data || []
+    },
+
+    async removerRankingPalpite(id) {
+        const { error } = await supabase
+            .from('palpite_ranking')
+            .delete()
+            .eq('id', id)
+
+        if (error) throw error
+    },
+
+    async limparRankingPalpite(jogoId) {
+        const { error } = await supabase
+            .from('palpite_ranking')
+            .delete()
+            .eq('jogo_id', String(jogoId))
+
+        if (error) throw error
+    },
+
     // --- USUÁRIOS / AUTH ---
 
     async login(email, password) {
