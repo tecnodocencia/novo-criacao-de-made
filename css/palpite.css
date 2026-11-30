@@ -140,20 +140,25 @@
 }
 .palpite-num-btn:hover { border-color: #94a3b8; transform: translateY(-1px); }
 .palpite-num-btn.is-active { background: #EA3257; border-color: #EA3257; color: #ffffff; box-shadow: 0 6px 14px rgba(234, 50, 87, 0.3); }
+/* Tabela de pontos (bloco Criação de Cartas): espaço entre os quadros e
+   entre as 3 linhas de cada um (dica, pontos do aluno, pontos do computador). */
+#palpite-points-table { gap: clamp(0.625rem, 1vw, 1rem); }
 .palpite-points-chip {
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-width: 4.5rem;
-    padding: 0.45rem 0.6rem;
-    border-radius: 1rem;
+    gap: 0.35rem;
+    min-width: 6rem;
+    padding: 0.75rem 1rem;
+    border-radius: 1.1rem;
     background: #ffffff;
     border: 1px solid #fcd34d;
     line-height: 1.15;
+    box-shadow: 0 2px 6px rgba(146, 64, 14, 0.06);
 }
-.palpite-points-step { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; color: #92400e; }
-.palpite-points-you { font-size: 1rem; font-weight: 900; color: #047857; }
-.palpite-points-cpu { font-size: 11px; font-weight: 800; color: #64748b; }
+.palpite-points-step { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: #92400e; }
+.palpite-points-you { font-size: 1.1rem; font-weight: 900; color: #047857; }
+.palpite-points-cpu { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 11px; font-weight: 800; color: #64748b; }
 .palpite-points-chip.is-miss { border-color: #e2e8f0; }
 .palpite-points-chip.is-miss .palpite-points-you { color: #94a3b8; }
 
