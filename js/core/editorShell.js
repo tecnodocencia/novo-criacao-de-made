@@ -594,8 +594,8 @@ export const editorShellMethods = {
     // "Selecionado", ver .model-selected em index.html).
     markSelectedModel: function(modelName) {
         document.querySelectorAll('#model-choices > div').forEach(d => {
-            const label = d.querySelector('.text-xs')?.innerText.trim();
-            d.classList.toggle('model-selected', label === modelName);
+            const model = d.dataset.model || d.querySelector('.model-choice-name')?.innerText.trim();
+            d.classList.toggle('model-selected', model === modelName);
         });
     },
 

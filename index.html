@@ -709,28 +709,49 @@
         }
         /* Escolha do modelo na Tela 1 do editor: o card escolhido ganha contorno
            grosso, fundo verde e o selo "Selecionado" (markSelectedModel). */
-        #model-choices > div { position: relative; transition: border-color .2s, box-shadow .2s, background-color .2s; }
-        #model-choices > div.cursor-pointer:hover { border-color: #6ee7b7; }
+        #model-choices > div { position: relative; transition: border-color .2s, box-shadow .2s, background-color .2s, transform .2s; }
+        #model-choices > div.cursor-pointer:hover { border-color: #6ee7b7; transform: translateY(-2px); box-shadow: 0 10px 20px rgba(15, 23, 42, 0.08); }
+        /* Capa grande do modelo (só 3 modelos na grade, ver partials/core/editor-shell.html). */
+        .model-choice-cover { width: 100%; height: clamp(7rem, 12vw, 11rem); display: flex; align-items: center; justify-content: center; }
+        .model-choice-cover img { filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.18)); }
+        .model-choice-name { margin-top: 0.6rem; font-size: 0.95rem; font-weight: 900; color: #1e293b; line-height: 1.2; }
         #model-choices > div.model-selected {
             border-color: #10b981;
             background-color: #ecfdf5;
             box-shadow: 0 0 0 3px #10b981, 0 8px 18px rgba(16, 185, 129, 0.25);
         }
-        #model-choices > div.model-selected .text-xs { color: #047857; }
+        #model-choices > div.model-selected .model-choice-name { color: #047857; }
         #model-choices > div.model-selected::after {
             content: "\2713  Selecionado";
             position: absolute;
-            top: 6px;
-            right: 6px;
+            top: 8px;
+            right: 8px;
             background: #10b981;
             color: #fff;
-            font-size: 10px;
+            font-size: 11px;
             font-weight: 900;
             text-transform: uppercase;
             letter-spacing: .06em;
             padding: 3px 8px;
             border-radius: 999px;
             box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35);
+        }
+        /* Celular (depois da regra acima, para valer sobre ela): nome menor e o
+           selo vira só um ✓ redondo no canto, sem cobrir a capa. */
+        @media (max-width: 640px) {
+            .model-choice-name { font-size: 0.75rem; }
+            #model-choices > div.model-selected::after {
+                content: "✓";
+                top: -8px;
+                right: -8px;
+                width: 26px;
+                height: 26px;
+                padding: 0;
+                line-height: 26px;
+                text-align: center;
+                font-size: 14px;
+                letter-spacing: 0;
+            }
         }
         /* Enunciado/Regra recolhíveis nos cards da tela inicial (dashboard.js). */
         .game-card-details > summary { list-style: none; }
@@ -2408,6 +2429,6 @@
         </div>
     </div>
 
-    <script type="module" src="js/app.js?v=101"></script>
+    <script type="module" src="js/app.js?v=102"></script>
 </body>
 </html>
