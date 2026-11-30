@@ -2,8 +2,8 @@
 // Tela da Revisão para o modelo Palpite: dados gerais + cada assunto com as
 // palavras secretas (carta revelada, como aparece no fim da rodada) e as
 // dicas de cada uma.
-import { isWordComplete, pointsTable, hasLoseTurn, slotCount, plainText, clueToHtml } from './model.js?v=4';
-import { wordCardHtml, escapeHtml } from './cards.js?v=5';
+import { isWordComplete, pointsTable, hasLoseTurn, slotCount, plainText, clueToHtml } from './model.js?v=5';
+import { wordCardHtml, escapeHtml } from './cards.js?v=6';
 import { applyCardFontScale } from '../../core/cardStyle.js?v=2';
 
 const SUBJECT_TONES = ['palpite-tone-0', 'palpite-tone-1', 'palpite-tone-2', 'palpite-tone-3'];

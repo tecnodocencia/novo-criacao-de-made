@@ -7,8 +7,8 @@ import {
     SUBJECT_COUNT, MIN_WORDS_PER_SUBJECT, MAX_WORDS_PER_SUBJECT, MIN_DICAS, MAX_DICAS, MIN_MATCH_WORDS,
     normalizeAnswer, isWordComplete, newWord, pointsTable, hasLoseTurn, slotCount, plainText, clueToHtml, getExampleCards,
     refreshAutoTexts, textInputs
-} from './model.js?v=4';
-import { wordCardHtml, clueCardHtml, revealedClueHtml, escapeHtml } from './cards.js?v=5';
+} from './model.js?v=5';
+import { wordCardHtml, clueCardHtml, revealedClueHtml, escapeHtml } from './cards.js?v=6';
 import { getCardVisual, applyCardFontScale } from '../../core/cardStyle.js?v=2';
 
 const SUBJECT_LABELS = ['Assunto 1', 'Assunto 2', 'Assunto 3', 'Assunto 4'];

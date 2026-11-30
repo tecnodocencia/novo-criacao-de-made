@@ -16,8 +16,8 @@
 // palpite_ranking do Supabase (supabase-migrations-palpite.sql).
 import {
     MIN_MATCH_WORDS, MAX_POINTS, isCorrectGuess, isWordComplete, pointsForStep, slotCount, hasLoseTurn
-} from './model.js?v=4';
-import { wordCardHtml, clueCardHtml, revealedClueHtml, fillClueFace, escapeHtml } from './cards.js?v=5';
+} from './model.js?v=5';
+import { wordCardHtml, clueCardHtml, revealedClueHtml, fillClueFace, escapeHtml } from './cards.js?v=6';
 import { applyCardFontScale } from '../../core/cardStyle.js?v=2';
 import { dbService } from '../../database.js?v=8';
 
