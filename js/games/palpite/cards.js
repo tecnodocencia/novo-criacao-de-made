@@ -5,6 +5,7 @@
 // Frente e verso seguem o bloco Aparência (imagem, zoom/posição e cor de
 // fundo, ver js/core/cardStyle.js) no modo 'fit' (imagem inteira, sem cortes).
 import { getCardVisual, cardBgCss } from '../../core/cardStyle.js?v=2';
+import { clueToHtml } from './model.js?v=2';
 
 export const DEFAULT_FRONT = 'imagens/frente/frente01.png';
 export const DEFAULT_BACK = 'imagens/verso/Cópia de Trás da Carta - Matemática 1.png';
@@ -80,10 +81,11 @@ export function fillClueFace(btn, number, isLose) {
     btn.setAttribute('aria-label', label);
 }
 
-export function revealedClueHtml({ number, text, isNew = false }) {
+// Dica revelada (HTML com a formatação do professor: negrito, cor, símbolos).
+export function revealedClueHtml({ number, html, isNew = false }) {
     return `
         <li class="pl-revealed-item ${isNew ? 'is-new' : ''}">
             <span class="pl-revealed-num">${number}</span>
-            <span class="pl-revealed-text">${escapeHtml(text)}</span>
+            <span class="pl-revealed-text">${clueToHtml(html)}</span>
         </li>`;
 }

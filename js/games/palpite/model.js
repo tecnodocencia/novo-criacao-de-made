@@ -82,11 +82,32 @@ export function stripTags(html) {
     return String(html || '').replace(/<[^>]*>/g, '').trim();
 }
 
+// Texto visível de uma dica (as dicas são HTML: o campo tem negrito, cor,
+// símbolos...). Um campo "apagado" costuma sobrar com <br> ou &nbsp;, que
+// não contam como texto.
+export function plainText(html) {
+    return String(html || '')
+        .replace(/<br\s*\/?>/gi, ' ')
+        .replace(/<[^>]*>/g, '')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").replace(/&amp;/gi, '&')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+// HTML para mostrar uma dica. Dicas salvas antes da formatação existir são
+// texto puro e passam a ser escapadas (um "<" solto não vira tag).
+export function clueToHtml(text) {
+    const t = String(text || '');
+    if (/<\/?[a-z][^>]*>|&(?:[a-z]+|#\d+);/i.test(t)) return t;
+    return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 // Uma palavra só entra na partida se tiver o texto e as N dicas preenchidas.
 export function isWordComplete(word, numDicas) {
     if (!word || !normalizeAnswer(word.word)) return false;
     const clues = (word.clues || []).slice(0, numDicas);
-    return clues.length === Number(numDicas) && clues.every(c => stripTags(c).length > 0);
+    return clues.length === Number(numDicas) && clues.every(c => plainText(c).length > 0);
 }
 
 export function newWord(numDicas = MAX_DICAS) {

@@ -1,10 +1,22 @@
 // js/core/utils.js
-// Clicar num botão da barra de formatação não pode tirar o foco/seleção do
-// campo de texto, senão o navegador perde o trecho selecionado antes do clique.
+// Clicar num botão da barra de formatação (ou num símbolo / aba do painel Ω)
+// não pode tirar o foco/seleção do campo de texto, senão o navegador perde o
+// trecho selecionado (ou a posição do cursor) antes do clique.
 if (typeof document !== 'undefined') {
     document.addEventListener('mousedown', (e) => {
-        if (e.target && e.target.closest && e.target.closest('.richtext-btn')) e.preventDefault();
+        if (e.target && e.target.closest && e.target.closest('.richtext-btn, .sym-btn, #sym-tabs button')) e.preventDefault();
     });
+}
+
+// Painel de símbolos (Ω): um só (#symbol-picker-panel, estático em index.html,
+// "mora" no campo de conteúdo da carta do Código Secreto) atende qualquer
+// campo de texto rico. toggleSymbolPicker(id, botão) leva o painel para baixo
+// do campo e insertSpecialChar() escreve no campo da vez; parkSymbolPicker()
+// devolve o painel para casa — chamar antes de redesenhar um campo que pode
+// estar com ele (senão o painel seria apagado junto).
+let symbolTarget = 'modal-card-content';
+function symbolHome() {
+    return document.getElementById('modal-card-content')?.closest('.richtext-field') || null;
 }
 
 // Devolve { sel, range } se há texto selecionado DENTRO do campo `el`.
@@ -155,16 +167,33 @@ export const utilsMethods = {
         elem.style.height = `${elem.scrollHeight}px`;
     },
 
-    toggleSymbolPicker: function() {
+    toggleSymbolPicker: function(targetId, btn) {
         const panel = document.getElementById('symbol-picker-panel');
-        const caret = document.getElementById('symbol-picker-caret');
         if (!panel) return;
-        panel.classList.toggle('hidden');
-        if (caret) caret.classList.toggle('open', !panel.classList.contains('hidden'));
+        const id = targetId || 'modal-card-content';
+        const field = document.getElementById(id)?.closest('.richtext-field');
+        if (!field) return;
+        const opening = panel.classList.contains('hidden') || symbolTarget !== id || panel.parentElement !== field;
+        document.querySelectorAll('.richtext-caret.open').forEach(c => c.classList.remove('open'));
+        if (panel.parentElement !== field) field.appendChild(panel);
+        symbolTarget = id;
+        panel.classList.toggle('hidden', !opening);
+        const caret = btn ? btn.querySelector('.richtext-caret') : document.getElementById('symbol-picker-caret');
+        if (caret) caret.classList.toggle('open', opening);
+    },
+
+    parkSymbolPicker: function() {
+        const panel = document.getElementById('symbol-picker-panel');
+        if (!panel) return;
+        panel.classList.add('hidden');
+        document.querySelectorAll('.richtext-caret.open').forEach(c => c.classList.remove('open'));
+        const home = symbolHome();
+        if (home && panel.parentElement !== home) home.appendChild(panel);
+        symbolTarget = 'modal-card-content';
     },
 
     insertSpecialChar: function(char) {
-        const el = document.getElementById('modal-card-content');
+        const el = document.getElementById(symbolTarget) || document.getElementById('modal-card-content');
         if (!el) return;
 
         const selection = window.getSelection();

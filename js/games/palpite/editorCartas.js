@@ -5,9 +5,9 @@
 // #modal-palpite-word, estático em index.html). Ver model.js para as regras.
 import {
     SUBJECT_COUNT, MIN_WORDS_PER_SUBJECT, MAX_WORDS_PER_SUBJECT, MIN_DICAS, MAX_DICAS, MIN_MATCH_WORDS,
-    normalizeAnswer, isWordComplete, newWord, pointsTable, hasLoseTurn, slotCount, stripTags, getExampleCards
-} from './model.js?v=1';
-import { wordCardHtml, clueCardHtml, revealedClueHtml, escapeHtml } from './cards.js?v=2';
+    normalizeAnswer, isWordComplete, newWord, pointsTable, hasLoseTurn, slotCount, plainText, clueToHtml, getExampleCards
+} from './model.js?v=2';
+import { wordCardHtml, clueCardHtml, revealedClueHtml, escapeHtml } from './cards.js?v=3';
 import { getCardVisual, applyCardFontScale } from '../../core/cardStyle.js?v=2';
 
 const SUBJECT_LABELS = ['Assunto 1', 'Assunto 2', 'Assunto 3', 'Assunto 4'];
@@ -32,6 +32,23 @@ function ensureShape(cards) {
         });
     });
     return cards;
+}
+
+// Barra de formatação de um campo de dica: a mesma dos outros campos de texto
+// rico do MADE (negrito, itálico, sublinhado, cor da letra, borracha) mais o
+// painel de símbolos Ω (ver toggleSymbolPicker em js/core/utils.js).
+function richToolbarHtml(id) {
+    return `
+        <div class="richtext-toolbar">
+            <button type="button" onclick="app.toggleBold('${id}')" class="richtext-btn" title="Negrito"><i class="fa-solid fa-bold"></i></button>
+            <button type="button" onclick="app.toggleItalic('${id}')" class="richtext-btn" title="Itálico"><i class="fa-solid fa-italic"></i></button>
+            <button type="button" onclick="app.toggleUnderline('${id}')" class="richtext-btn" title="Sublinhado"><i class="fa-solid fa-underline"></i></button>
+            <span class="richtext-divider"></span>
+            <button type="button" onclick="app.applyTextColor('${id}')" class="richtext-btn richtext-color-apply" title="Pintar o texto selecionado com esta cor da letra"><span class="richtext-color-a">A</span></button><button type="button" onclick="app.openTextColorPicker('${id}', this)" class="richtext-btn richtext-color-caret" title="Escolher a cor da letra (qualquer cor)"><i class="fa-solid fa-palette"></i><span class="richtext-color-label">Cor da letra</span><i class="fa-solid fa-chevron-down richtext-caret"></i></button>
+            <button type="button" onclick="app.removeRedFromSelection('${id}')" class="richtext-btn" title="Remover a cor do texto selecionado"><i class="fa-solid fa-eraser"></i></button>
+            <span class="richtext-divider"></span>
+            <button type="button" onclick="app.toggleSymbolPicker('${id}', this)" class="richtext-btn" title="Inserir símbolo ou fórmula"><span class="richtext-omega">Ω</span><i class="fa-solid fa-chevron-down richtext-caret"></i></button>
+        </div>`;
 }
 
 const check = (ok, text) => `<li class="flex items-center gap-2 ${ok ? 'text-emerald-700' : 'text-amber-800'}"><i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle-exclamation'}"></i><span>${text}</span></li>`;
@@ -98,7 +115,7 @@ export const editorCartasMethods = {
             if (grid) {
                 grid.innerHTML = '';
                 subject.words.forEach((word, wIdx) => {
-                    const filledClues = word.clues.slice(0, n).filter(c => stripTags(c)).length;
+                    const filledClues = word.clues.slice(0, n).filter(c => plainText(c)).length;
                     const complete = isWordComplete(word, n);
                     const duplicated = (seen.get(normalizeAnswer(word.word)) || 0) > 1;
                     if (complete) readyTotal++;
@@ -162,8 +179,8 @@ export const editorCartasMethods = {
 
         const n = cards.numDicas;
         const subject = cards.subjects.find(s => (s.name || '').trim()) || cards.subjects[0];
-        const word = subject?.words.find(w => stripTags(w.clues[0])) || subject?.words[0];
-        const sampleClues = (word?.clues || []).slice(0, n).map(stripTags).filter(Boolean);
+        const word = subject?.words.find(w => plainText(w.clues[0])) || subject?.words[0];
+        const sampleClues = (word?.clues || []).slice(0, n).filter(c => plainText(c));
         const total = slotCount(n);
         const loseAt = hasLoseTurn(n) ? 2 : -1;
 
@@ -184,8 +201,8 @@ export const editorCartasMethods = {
                 <div class="pl-preview-side">
                     <div class="pl-clue-cards is-static">${clueCards}</div>
                     <ol class="pl-revealed">
-                        ${revealedClueHtml({ number: 2, text: sampleClues[1] || 'Aqui aparece o texto da dica que o aluno escolheu.' })}
-                        ${revealedClueHtml({ number: 1, text: sampleClues[0] || 'Cada número revela uma dica diferente da palavra secreta.' })}
+                        ${revealedClueHtml({ number: 2, html: sampleClues[1] || 'Aqui aparece o texto da dica que o aluno escolheu.' })}
+                        ${revealedClueHtml({ number: 1, html: sampleClues[0] || 'Cada número revela uma dica diferente da palavra secreta.' })}
                     </ol>
                 </div>
             </div>`;
@@ -244,7 +261,7 @@ export const editorCartasMethods = {
             this.saveNow();
         };
         const word = subject.words[wIdx];
-        if (word && (word.word || word.clues.some(c => stripTags(c)))) {
+        if (word && (word.word || word.clues.some(c => plainText(c)))) {
             this.showConfirm('Remover palavra', `Remover "${word.word || 'esta palavra'}" e as dicas dela?`, remove);
         } else {
             remove();
@@ -265,16 +282,23 @@ export const editorCartasMethods = {
         document.getElementById('palpite-word-modal-word').value = word.word || '';
         document.getElementById('palpite-word-modal-alternatives').value = (word.alternatives || []).join(', ');
         document.getElementById('palpite-word-modal-count').innerText = `${n} dicas`;
+        // O painel Ω pode estar dentro de um campo de dica da vez anterior:
+        // volta para casa antes de redesenhar os campos.
+        this.parkSymbolPicker();
         document.getElementById('palpite-word-modal-clues').innerHTML = Array.from({ length: n }, (_, i) => `
-            <label class="palpite-clue-field">
+            <div class="palpite-clue-field">
                 <span class="palpite-clue-field-num">${i + 1}</span>
-                <textarea rows="2" data-clue="${i}" maxlength="220" class="palpite-clue-input" placeholder="Dica ${i + 1}">${escapeHtml(word.clues[i] || '')}</textarea>
-            </label>`).join('');
+                <div class="richtext-field">
+                    ${richToolbarHtml(`palpite-clue-${i}`)}
+                    <div id="palpite-clue-${i}" data-clue="${i}" contenteditable="true" data-placeholder="Escreva a dica ${i + 1}" title="Dica ${i + 1} desta palavra." class="richtext-editable palpite-clue-editable" style="white-space: pre-wrap; word-wrap: break-word;">${plainText(word.clues[i]) ? clueToHtml(word.clues[i]) : ''}</div>
+                </div>
+            </div>`).join('');
         document.getElementById('modal-palpite-word').style.display = 'flex';
         setTimeout(() => document.getElementById('palpite-word-modal-word')?.focus(), 50);
     },
 
     palpiteCloseWordModal: function() {
+        this.parkSymbolPicker();
         document.getElementById('modal-palpite-word').style.display = 'none';
         this.state.palpiteSelected = null;
     },
@@ -294,8 +318,9 @@ export const editorCartasMethods = {
         word.word = text;
         word.alternatives = document.getElementById('palpite-word-modal-alternatives').value
             .split(/[,;\n]/).map(a => a.trim()).filter(a => normalizeAnswer(a));
-        document.querySelectorAll('#palpite-word-modal-clues textarea[data-clue]').forEach(t => {
-            word.clues[Number(t.dataset.clue)] = t.value.trim();
+        document.querySelectorAll('#palpite-word-modal-clues [data-clue]').forEach(el => {
+            // Dica com formatação (HTML). Campo apagado (sobra <br>) vira vazio.
+            word.clues[Number(el.dataset.clue)] = plainText(el.innerHTML) ? el.innerHTML.trim() : '';
         });
 
         this.palpiteCloseWordModal();
@@ -316,7 +341,7 @@ export const editorCartasMethods = {
             this.showNotification('Exemplo de Matemática carregado: 4 assuntos, 8 palavras e 5 dicas para cada uma. Troque pelo seu conteúdo quando quiser.', 'Exemplo pronto');
         };
         const hasContent = (cards.area || '').trim() && cards.area !== 'Matemática'
-            || cards.subjects.some(s => (s.name || '').trim() || s.words.some(w => w.word || w.clues.some(c => stripTags(c))));
+            || cards.subjects.some(s => (s.name || '').trim() || s.words.some(w => w.word || w.clues.some(c => plainText(c))));
         if (hasContent) {
             this.showConfirm('Usar exemplo', 'O exemplo de Matemática vai substituir a área, os assuntos, as palavras e as dicas que você já escreveu neste bloco. Deseja continuar?', apply);
         } else {

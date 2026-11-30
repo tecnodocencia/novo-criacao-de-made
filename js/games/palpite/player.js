@@ -15,9 +15,9 @@
 // estático #modal-palpite-result (index.html); o ranking fica na tabela
 // palpite_ranking do Supabase (supabase-migrations-palpite.sql).
 import {
-    MIN_MATCH_WORDS, MAX_POINTS, isCorrectGuess, isWordComplete, pointsForStep, slotCount, hasLoseTurn, stripTags
-} from './model.js?v=1';
-import { wordCardHtml, clueCardHtml, revealedClueHtml, fillClueFace, escapeHtml } from './cards.js?v=2';
+    MIN_MATCH_WORDS, MAX_POINTS, isCorrectGuess, isWordComplete, pointsForStep, slotCount, hasLoseTurn
+} from './model.js?v=2';
+import { wordCardHtml, clueCardHtml, revealedClueHtml, fillClueFace, escapeHtml } from './cards.js?v=3';
 import { applyCardFontScale } from '../../core/cardStyle.js?v=2';
 import { dbService } from '../../database.js?v=8';
 
@@ -302,7 +302,7 @@ function nextRound(app) {
     // Casas numeradas: as N dicas + "Perder a vez" (com mais de 5 dicas),
     // em ordem sorteada a cada rodada.
     const slots = shuffle([
-        ...word.clues.slice(0, st.n).map((text, clueIdx) => ({ type: 'clue', clueIdx, text: stripTags(text) })),
+        ...word.clues.slice(0, st.n).map((html, clueIdx) => ({ type: 'clue', clueIdx, html })),
         ...(hasLoseTurn(st.n) ? [{ type: 'lose' }] : [])
     ]);
     st.current = { sIdx, wIdx, word, slots, picked: [], revealed: [], wrong: [], phase: 'draw' };
@@ -401,11 +401,11 @@ function pickClue(app, slotIdx) {
     cur.phase = 'flipping';
     renderRoundState(app);
     later(app, reduceMotion() ? 0 : FLIP_MS, () => {
-        cur.revealed.push({ number: slotIdx + 1, text: slot.text });
+        cur.revealed.push({ number: slotIdx + 1, html: slot.html });
         const list = $('palpite-revealed');
         if (list) {
             list.querySelectorAll('.is-new').forEach(li => li.classList.remove('is-new'));
-            list.insertAdjacentHTML('afterbegin', revealedClueHtml({ number: slotIdx + 1, text: slot.text, isNew: true }));
+            list.insertAdjacentHTML('afterbegin', revealedClueHtml({ number: slotIdx + 1, html: slot.html, isNew: true }));
         }
         cur.phase = 'guess';
         renderRoundState(app);

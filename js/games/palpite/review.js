@@ -2,8 +2,8 @@
 // Tela da Revisão para o modelo Palpite: dados gerais + cada assunto com as
 // palavras secretas (carta revelada, como aparece no fim da rodada) e as
 // dicas de cada uma.
-import { isWordComplete, pointsTable, hasLoseTurn, slotCount, stripTags } from './model.js?v=1';
-import { wordCardHtml, escapeHtml } from './cards.js?v=2';
+import { isWordComplete, pointsTable, hasLoseTurn, slotCount, plainText, clueToHtml } from './model.js?v=2';
+import { wordCardHtml, escapeHtml } from './cards.js?v=3';
 import { applyCardFontScale } from '../../core/cardStyle.js?v=2';
 
 const SUBJECT_TONES = ['palpite-tone-0', 'palpite-tone-1', 'palpite-tone-2', 'palpite-tone-3'];
@@ -68,7 +68,7 @@ export const reviewMethods = {
                             ${wordCardHtml(eg, { area: cards.area, subject: subject.name, word: w.word || '—', countLabel: `${n} dicas`, extraClass: 'is-small' })}
                             <div class="min-w-0 flex-1">
                                 <ol class="palpite-review-clues">
-                                    ${(w.clues || []).slice(0, n).map((c, i) => `<li><span>${i + 1}</span>${stripTags(c) ? escapeHtml(c) : '<em class="text-amber-700">Dica não preenchida</em>'}</li>`).join('')}
+                                    ${(w.clues || []).slice(0, n).map((c, i) => `<li><span>${i + 1}</span><div class="palpite-review-clue-text">${plainText(c) ? clueToHtml(c) : '<em class="text-amber-700">Dica não preenchida</em>'}</div></li>`).join('')}
                                 </ol>
                                 ${(w.alternatives || []).length ? `<p class="text-[11px] text-slate-500 mt-2"><strong>Também aceita:</strong> ${w.alternatives.map(escapeHtml).join(', ')}</p>` : ''}
                             </div>
