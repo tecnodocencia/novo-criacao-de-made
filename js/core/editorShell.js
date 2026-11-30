@@ -128,14 +128,17 @@ export const editorShellMethods = {
     // atual (textos que o professor já personalizou nunca são tocados). A
     // comparação é pelo texto visível, porque o navegador reescreve o HTML
     // (aspas, estilos) quando o campo é salvo.
-    reconcileModelTexts: function(eg, fromModel) {
+    // `prevAuto`: textos automáticos do modelo anterior calculados com os dados
+    // que o jogo tinha antes da troca (ex.: Palpite, cujos textos levam os nomes
+    // dos assuntos) — também contam como "não personalizados".
+    reconcileModelTexts: function(eg, fromModel, prevAuto = null) {
         if (!eg || !eg.model || eg.model === fromModel) return false;
         const plain = (h) => stripHtml(h).replace(/\s+/g, ' ').trim();
         const oldDef = getGame(fromModel).getDefaultData();
         const newDef = getGame(eg.model).getDefaultData();
         let changed = false;
         ['regra', 'objetivo', 'enunciado', 'explicacao'].forEach(k => {
-            if (!plain(eg[k]) || plain(eg[k]) === plain(oldDef[k])) {
+            if (!plain(eg[k]) || plain(eg[k]) === plain(oldDef[k]) || (prevAuto && plain(eg[k]) === plain(prevAuto[k]))) {
                 if (eg[k] !== newDef[k]) { eg[k] = newDef[k]; changed = true; }
             }
         });
@@ -198,6 +201,9 @@ export const editorShellMethods = {
         // (e a disciplina/conteúdo/série) padrão do Código Secreto — troca
         // pelos do modelo atual, antes de preencher os campos.
         this.reconcileModelTexts(eg, 'Código Secreto');
+        // Modelos com textos automáticos (Palpite) atualizam os que ainda não
+        // foram personalizados pelo professor.
+        getGame(eg.model || 'Código Secreto')?.syncAutoTexts?.(eg);
         this.fillDisciplineFields(eg);
         this.fillTextFields(eg);
 
@@ -644,6 +650,9 @@ export const editorShellMethods = {
 
         const doSwitch = async () => {
             await this.ensureGamePartialsLoaded(modelName);
+            // Textos automáticos do modelo atual com os dados de agora (antes
+            // de "cards" ser trocado), para reconhecê-los na troca.
+            const prevAuto = getGame(prevModel)?.autoTexts?.(this.state.editingGame) || null;
             this.state.editingGame.model = modelName;
             // A estrutura de "cards" é específica de cada modelo (array de
             // 12 cartas no Código Secreto, {attributes:[...]} no
@@ -654,7 +663,7 @@ export const editorShellMethods = {
             this.state.editingGame.cards = getGame(modelName).getDefaultData().cards;
             // Textos (regra, objetivo, enunciado, explicação) ainda no padrão do
             // modelo anterior passam para o padrão do novo; os personalizados ficam.
-            this.reconcileModelTexts(this.state.editingGame, prevModel);
+            this.reconcileModelTexts(this.state.editingGame, prevModel, prevAuto);
             this.fillDisciplineFields(this.state.editingGame);
             this.fillTextFields(this.state.editingGame);
             this.markSelectedModel(modelName);

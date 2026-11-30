@@ -41,3 +41,15 @@ não grava. Gerenciar Ranking do dashboard lê/apaga dessa tabela quando o
 modelo é Palpite; deleteGame apaga o ranking antes do jogo (RLS confere o
 dono pelo jogo). Link público ("Compartilhar") ainda não existe para o
 Palpite (mostra aviso).
+
+## Textos automáticos (Regra/Objetivo/Enunciado/Explicação)
+Seguem o modelo de texto do usuário (buildTexts em model.js): os "xx" são
+preenchidos com área, nomes dos 4 assuntos e números das dicas (1 a N, ou
+1 a N+1 com "Perder a vez"). refreshAutoTexts só troca textos ainda
+automáticos (vazios, iguais ao gerado antes da mudança ou ao padrão antigo);
+texto editado à mão pelo professor nunca muda. Ganchos genéricos usados por
+editorShell.js: `autoTexts`/`syncAutoTexts` no módulo do jogo (index.js) e
+o 3º parâmetro `prevAuto` de reconcileModelTexts (troca de modelo).
+Regra diz "contra o computador, outro jogador ou ambos" (texto do usuário),
+embora por enquanto só exista o modo contra o computador.
+

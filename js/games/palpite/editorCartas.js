@@ -5,9 +5,10 @@
 // #modal-palpite-word, estático em index.html). Ver model.js para as regras.
 import {
     SUBJECT_COUNT, MIN_WORDS_PER_SUBJECT, MAX_WORDS_PER_SUBJECT, MIN_DICAS, MAX_DICAS, MIN_MATCH_WORDS,
-    normalizeAnswer, isWordComplete, newWord, pointsTable, hasLoseTurn, slotCount, plainText, clueToHtml, getExampleCards
-} from './model.js?v=2';
-import { wordCardHtml, clueCardHtml, revealedClueHtml, escapeHtml } from './cards.js?v=3';
+    normalizeAnswer, isWordComplete, newWord, pointsTable, hasLoseTurn, slotCount, plainText, clueToHtml, getExampleCards,
+    refreshAutoTexts, textInputs
+} from './model.js?v=3';
+import { wordCardHtml, clueCardHtml, revealedClueHtml, escapeHtml } from './cards.js?v=4';
 import { getCardVisual, applyCardFontScale } from '../../core/cardStyle.js?v=2';
 
 const SUBJECT_LABELS = ['Assunto 1', 'Assunto 2', 'Assunto 3', 'Assunto 4'];
@@ -49,6 +50,13 @@ function richToolbarHtml(id) {
             <span class="richtext-divider"></span>
             <button type="button" onclick="app.toggleSymbolPicker('${id}', this)" class="richtext-btn" title="Inserir símbolo ou fórmula"><span class="richtext-omega">Ω</span><i class="fa-solid fa-chevron-down richtext-caret"></i></button>
         </div>`;
+}
+
+// Depois de mudar área, assuntos ou número de dicas: os textos do jogo que
+// ainda são automáticos (Regra, Objetivo, Enunciado, Explicação) acompanham.
+function syncTexts(app, before) {
+    const eg = app.state.editingGame;
+    if (refreshAutoTexts(eg, before)) app.fillTextFields(eg);
 }
 
 const check = (ok, text) => `<li class="flex items-center gap-2 ${ok ? 'text-emerald-700' : 'text-amber-800'}"><i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle-exclamation'}"></i><span>${text}</span></li>`;
@@ -212,7 +220,9 @@ export const editorCartasMethods = {
     palpiteUpdateArea: function(event) {
         const cards = cardsOf(this);
         if (!cards) return;
+        const before = textInputs(cards);
         cards.area = event.target.value;
+        syncTexts(this, before);
         this.renderCardsPreview();
         this.scheduleAutoSave();
     },
@@ -220,7 +230,9 @@ export const editorCartasMethods = {
     palpiteSetNumDicas: function(value) {
         const cards = cardsOf(this);
         if (!cards) return;
+        const before = textInputs(cards);
         cards.numDicas = Math.min(MAX_DICAS, Math.max(MIN_DICAS, Number(value) || MIN_DICAS));
+        syncTexts(this, before);
         this.renderEditorGrid();
         this.saveNow();
     },
@@ -228,7 +240,9 @@ export const editorCartasMethods = {
     palpiteUpdateSubjectName: function(sIdx, event) {
         const cards = cardsOf(this);
         if (!cards) return;
-        ensureShape(cards).subjects[sIdx].name = event.target.value;
+        const before = textInputs(ensureShape(cards));
+        cards.subjects[sIdx].name = event.target.value;
+        syncTexts(this, before);
         this.renderEditorGrid();
         this.scheduleAutoSave();
     },
@@ -335,7 +349,9 @@ export const editorCartasMethods = {
         const cards = cardsOf(this);
         if (!cards) return;
         const apply = () => {
+            const before = textInputs(this.state.editingGame.cards);
             this.state.editingGame.cards = getExampleCards();
+            syncTexts(this, before);
             this.renderEditorGrid();
             this.saveNow();
             this.showNotification('Exemplo de Matemática carregado: 4 assuntos, 8 palavras e 5 dicas para cada uma. Troque pelo seu conteúdo quando quiser.', 'Exemplo pronto');

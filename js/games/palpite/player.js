@@ -16,8 +16,8 @@
 // palpite_ranking do Supabase (supabase-migrations-palpite.sql).
 import {
     MIN_MATCH_WORDS, MAX_POINTS, isCorrectGuess, isWordComplete, pointsForStep, slotCount, hasLoseTurn
-} from './model.js?v=2';
-import { wordCardHtml, clueCardHtml, revealedClueHtml, fillClueFace, escapeHtml } from './cards.js?v=3';
+} from './model.js?v=3';
+import { wordCardHtml, clueCardHtml, revealedClueHtml, fillClueFace, escapeHtml } from './cards.js?v=4';
 import { applyCardFontScale } from '../../core/cardStyle.js?v=2';
 import { dbService } from '../../database.js?v=8';
 
@@ -763,7 +763,7 @@ export const playerMethods = {
                         ${pts.map((p, i) => `<span class="px-2.5 py-1 rounded-full bg-white border border-amber-200 text-xs font-black text-amber-900">${i + 1}ª escolha: ${p}</span>`).join('')}
                         <span class="px-2.5 py-1 rounded-full bg-white border border-amber-200 text-xs font-black text-amber-900">Não acertou: 0</span>
                     </div>
-                    <p class="text-xs text-amber-900">O computador fica com 10 menos os seus pontos em cada palavra.</p>
+                    <p class="text-xs text-amber-900">O computador fica com 10 menos os seus pontos em cada palavra.${hasLoseTurn(n) ? ' Um dos números é <strong>"Perder a vez"</strong>: quem tirar esse número fica sem dica e sem palpite nessa vez.' : ''} A partida tem no mínimo ${MIN_MATCH_WORDS} palavras; depois disso, dá para encerrar quando quiser.</p>
                 </div>
                 <div class="p-4 bg-sky-50 rounded-2xl border border-sky-200">
                     <p class="text-sm text-sky-900"><i class="fa-solid fa-circle-info mr-1"></i> Acentos, letras maiúsculas e espaços não importam no palpite, mas a palavra precisa estar escrita corretamente.</p>
