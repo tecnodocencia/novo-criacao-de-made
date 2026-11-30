@@ -2357,12 +2357,15 @@
 
     <!-- MODAL: editar uma palavra secreta e as dicas dela (bloco Criação de Cartas) -->
     <div id="modal-palpite-word" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center z-50 p-4 overflow-y-auto">
-        <div class="bg-white w-full max-w-2xl rounded-[40px] shadow-2xl overflow-hidden my-8 flex flex-col max-h-[90vh] p-8 space-y-5">
+        <!-- Janela larga: em telas grandes, palavra e outras respostas lado a lado e
+             as dicas em 2 colunas (menos rolagem). -->
+        <div class="bg-white w-full max-w-6xl rounded-[40px] shadow-2xl overflow-hidden my-8 flex flex-col max-h-[90vh] p-8 space-y-5">
             <div class="shrink-0">
                 <h3 class="text-2xl font-black text-slate-900">Editar Palavra</h3>
                 <p class="text-sm text-slate-400 font-bold uppercase mt-1 tracking-widest">Assunto: <span id="palpite-word-modal-subject">-</span></p>
             </div>
-            <div class="flex-1 min-h-0 space-y-4 overflow-y-auto pl-1 pr-4 custom-scrollbar">
+            <div class="flex-1 min-h-0 space-y-5 overflow-y-auto pl-1 pr-4 custom-scrollbar">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
                 <div>
                     <label for="palpite-word-modal-word" class="text-xs font-black text-slate-500 uppercase block mb-2 tracking-widest">Palavra secreta</label>
                     <input id="palpite-word-modal-word" type="text" maxlength="60" title="A palavra que o aluno precisa adivinhar." class="w-full p-4 border-2 border-slate-200 rounded-3xl outline-none focus:border-emerald-500 transition text-base font-bold" placeholder="Ex: Triângulo">
@@ -2370,7 +2373,9 @@
                 </div>
                 <div>
                     <label for="palpite-word-modal-alternatives" class="text-xs font-black text-slate-500 uppercase block mb-2 tracking-widest">Outras respostas aceitas <span class="normal-case tracking-normal font-bold text-slate-400">(opcional)</span></label>
-                    <input id="palpite-word-modal-alternatives" type="text" maxlength="200" title="Outras formas certas de escrever a palavra, separadas por vírgula." class="w-full p-3 border-2 border-slate-200 rounded-2xl outline-none focus:border-emerald-500 transition text-sm" placeholder="Ex: Intersecção, Número primo (separe por vírgula)">
+                    <input id="palpite-word-modal-alternatives" type="text" maxlength="200" title="Outras formas certas de escrever a palavra, separadas por vírgula." class="w-full p-4 border-2 border-slate-200 rounded-3xl outline-none focus:border-emerald-500 transition text-sm" placeholder="Ex: Intersecção, Número primo (separe por vírgula)">
+                    <p class="text-xs text-slate-500 mt-2 ml-1">Outras formas certas de escrever a palavra, separadas por vírgula.</p>
+                </div>
                 </div>
                 <div class="space-y-3">
                     <div class="flex items-center justify-between gap-3">
@@ -2378,7 +2383,7 @@
                         <span id="palpite-word-modal-count" class="text-[11px] font-black uppercase tracking-widest text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1">5 dicas</span>
                     </div>
                     <p class="text-xs text-slate-500">Escreva dicas que ajudem a descobrir a palavra <strong>sem escrever a própria palavra</strong>. No jogo, a ordem das dicas é sorteada a cada rodada.</p>
-                    <div id="palpite-word-modal-clues" class="space-y-2"></div>
+                    <div id="palpite-word-modal-clues" class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-3"></div>
                 </div>
             </div>
             <div class="flex gap-3 shrink-0 justify-end">
