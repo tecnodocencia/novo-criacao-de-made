@@ -81,3 +81,17 @@ secreta usando o menor número de dicas possível." (sem falar do computador)
 ("adivinhar o maior número de palavras secretas...") foi considerado errado;
 versões antigas ficam em OLD_DEFAULT_TEXTS para migrar jogos já salvos.
 
+## Vídeo "Entenda o Jogo" do Palpite (2026-12-16)
+`animacao/palpite/index.html` + `audio/narracao-{dora,alex}.mp3`, mesmo motor
+do vídeo do Descarte (cópia com as peças do Palpite: carta da palavra, cartas
+numeradas com o verso Matemática 1, robô, campo de palpite, placar). Botão na
+3ª coluna de `#model-video-row` (partials/core/editor-shell.html) e entrada
+'Palpite' em GAME_VIDEOS (js/core/gameTour.js). Roteiro aprovado pelo usuário:
+https://claude.ai/artifact/EjiZHK3iGZepKdBSZxA9a7
+- Vozes dos 3 vídeos (conferidas pelo timbre dos MP3 antigos, não estavam
+  anotadas): Microsoft Edge TTS, velocidade padrão — Dora =
+  pt-BR-ThalitaMultilingualNeural, Alex = pt-BR-AntonioNeural.
+- Narração: cada cena é um texto só (frases unidas por espaço), silêncio
+  aparado, 0,30 s no início, 0,55 s entre cenas; MP3 24 kHz mono 96 kbps;
+  `TL` = início de cada frase pelos limites de palavra (WordBoundary).
+

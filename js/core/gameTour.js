@@ -136,7 +136,8 @@ const TOUR_STEPS = [
 // Vídeo animado, com narração, que explica cada modelo de jogo para o aluno.
 const GAME_VIDEOS = {
     'Código Secreto': 'animacao/index.html',
-    'Descarte a Carta': 'animacao/descarte/index.html'
+    'Descarte a Carta': 'animacao/descarte/index.html',
+    'Palpite': 'animacao/palpite/index.html'
 };
 
 export const gameTourMethods = {
