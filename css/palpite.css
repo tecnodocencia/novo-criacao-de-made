@@ -454,8 +454,30 @@
     background: #f8fafc;
 }
 .pl-score.is-you { background: #ecfdf5; border-color: #a7f3d0; }
-.pl-score-label { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; white-space: nowrap; }
+.pl-score.is-other { background: #f0f9ff; border-color: #bae6fd; }
+.pl-score-label { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-score.is-you .pl-score-label { color: #047857; }
+.pl-score.is-other .pl-score-label { color: #0369a1; }
+/* 2 alunos + computador: os alunos lado a lado e o computador embaixo. */
+.pl-scoreboard.is-3 .pl-score.is-cpu { grid-column: 1 / -1; }
+/* Partida com 2 alunos: destaca de quem é a vez. */
+.pl-score { position: relative; min-width: 0; transition: border-color 0.2s, box-shadow 0.2s; }
+.pl-score-turn {
+    display: none;
+    position: absolute;
+    top: -0.55rem;
+    right: 0.6rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 9999px;
+    background: #EA3257;
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+.pl-score.is-turn { border-color: #EA3257; box-shadow: 0 0 0 4px rgba(234, 50, 87, 0.14); }
+.pl-score.is-turn .pl-score-turn { display: block; }
 .pl-score-value { font-size: 1.75rem; font-weight: 900; color: #0f172a; line-height: 1; }
 .pl-score.is-bump { animation: pl-bump 0.6s ease; }
 .pl-progress { border-radius: 1rem; border: 1px solid #e2e8f0; background: #f8fafc; padding: 0.75rem; }
@@ -487,6 +509,7 @@
 }
 .pl-round-chip-word { flex: 1; min-width: 0; font-weight: 800; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-round-chip-pts { font-weight: 900; color: #94a3b8; }
+.pl-round-chip-who { flex-shrink: 1; min-width: 0; max-width: 5.5rem; font-size: 10px; font-weight: 800; color: #0369a1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-round-chip.is-hit .pl-round-chip-num { background: #10b981; color: #ffffff; }
 .pl-round-chip.is-hit .pl-round-chip-pts { color: #047857; }
 .pl-round-chip.is-miss .pl-round-chip-num { background: #fecaca; color: #b91c1c; }
@@ -612,7 +635,12 @@
     justify-content: center;
     font-size: 0.75rem;
 }
+.pl-step-num.is-wait { background: #0ea5e9; }
+.pl-step-label strong { color: #0369a1; }
 .pl-board-main .pl-clue-cards { justify-content: flex-start; }
+/* Vez do colega (partida com 2 alunos): cartas e palpite esmaecidos. */
+.pl-clue-cards.is-waiting .pl-clue-card:not(.is-flipped) { filter: saturate(0.55); opacity: 0.8; }
+.pl-guess.is-waiting { border-style: dashed; border-color: #bae6fd; }
 
 .pl-guess {
     display: flex;
@@ -692,6 +720,7 @@
     text-decoration: line-through;
     animation: pl-pop 0.3s ease;
 }
+.pl-wrong-chip em { font-style: normal; font-weight: 700; color: #64748b; text-decoration: none; display: inline-block; margin-right: 0.25rem; }
 
 /* Sorteio e resultado da rodada (por cima da mesa) */
 .pl-overlay {
@@ -781,6 +810,10 @@
 .pl-result-points strong { font-size: 1.5rem; line-height: 1.1; }
 .pl-result-points-you { background: #ecfdf5; color: #047857; }
 .pl-result-points-cpu { background: #f1f5f9; color: #475569; }
+.pl-result-points-other { background: #f0f9ff; color: #0369a1; }
+.pl-result-points.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pl-result-points.is-3 > div { letter-spacing: 0.03em; padding: 0.5rem 0.25rem; }
+.pl-result-points > div > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-result-note { font-size: 0.8rem; font-weight: 700; color: #64748b; }
 .pl-result-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; width: 100%; }
 .pl-result-primary,
@@ -832,6 +865,11 @@
 }
 .pl-final-score span { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: #64748b; }
 .pl-final-score strong { font-size: 2.25rem; font-weight: 900; line-height: 1.05; color: #0f172a; }
+.pl-final-scores.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pl-final-scores.is-3 .pl-final-score { padding: 0.75rem 0.5rem; }
+.pl-final-scores.is-3 .pl-final-score span { font-size: 10px; letter-spacing: 0.04em; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
+.pl-final-score { min-width: 0; }
+.pl-final-score span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-final-score.is-winner { border-color: #fbbf24; background: #fffbeb; transform: scale(1.03); box-shadow: 0 10px 22px rgba(251, 191, 36, 0.25); }
 .pl-summary { display: flex; flex-direction: column; gap: 0.4rem; }
 .pl-summary-row {
@@ -930,7 +968,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .pl-clue-inner { transition: none; }
+    .pl-clue-inner,
+    .pl-score { transition: none; }
     .pl-clue-cards.is-dealing .pl-clue-card,
     .pl-revealed-item.is-new,
     .pl-word-secret.is-revealed,
@@ -962,8 +1001,10 @@
     }
     .pl-side .pl-side-title,
     .pl-side .pl-info { display: none; }
-    .pl-score { flex-direction: row; align-items: center; justify-content: space-between; padding: 0.4rem 0.75rem; }
+    .pl-score { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.75rem; }
     .pl-score-value { font-size: 1.35rem; }
+    .pl-scoreboard.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pl-scoreboard.is-3 .pl-score.is-cpu { grid-column: auto; }
     .pl-progress { padding: 0.5rem 0.75rem; }
     .pl-rounds { flex-direction: row; flex-wrap: wrap; max-height: none; }
     .pl-round-chip { flex: 0 1 auto; max-width: 11rem; }
@@ -984,6 +1025,7 @@
 }
 @media (max-width: 640px) {
     .pl-actions { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+    .pl-scoreboard.is-3 .pl-score { flex-direction: column; align-items: flex-start; gap: 0.1rem; }
     .pl-word-card { --pl-word-w: 132px; }
     .pl-clue-cards { --pl-clue-w: 54px; gap: 8px; }
     .pl-host-avatar { width: 42px; height: 42px; font-size: 1.2rem; border-radius: 14px; }

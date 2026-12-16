@@ -1,5 +1,5 @@
 // js/core/editorShell.js
-import { dbService } from '../database.js?v=8';
+import { dbService } from '../database.js?v=9';
 import { getGame } from '../games/registry.js?v=1';
 import { getCardVisual, cardBgCss, applyCardBg, FONT_SCALE_MIN, FONT_SCALE_MAX } from './cardStyle.js?v=2';
 

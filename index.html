@@ -774,7 +774,7 @@
         .game-card-details[open] .game-card-details-chevron { transform: rotate(180deg); }
     </style>
     <link href="css/descarte.css?v=9" rel="stylesheet">
-    <link href="css/palpite.css?v=8" rel="stylesheet">
+    <link href="css/palpite.css?v=9" rel="stylesheet">
     <link href="css/responsive.css?v=4" rel="stylesheet">
 </head>
 <body class="overflow-hidden">
@@ -2425,10 +2425,7 @@
                 <p id="palpite-result-subtitle" class="text-sm text-slate-500 font-bold"></p>
             </div>
             <div class="p-6 space-y-5 overflow-y-auto custom-scrollbar flex-1">
-                <div class="pl-final-scores">
-                    <div id="palpite-result-you-tile" class="pl-final-score"><span><i class="fa-solid fa-user"></i> Você</span><strong id="palpite-result-you">0</strong></div>
-                    <div id="palpite-result-cpu-tile" class="pl-final-score"><span><i class="fa-solid fa-robot"></i> Computador</span><strong id="palpite-result-cpu">0</strong></div>
-                </div>
+                <div id="palpite-result-scores" class="pl-final-scores"></div>
                 <div class="space-y-2">
                     <p class="text-xs font-black uppercase tracking-widest text-slate-500">Palavras da partida</p>
                     <ol id="palpite-result-rounds" class="pl-summary"></ol>
@@ -2449,6 +2446,6 @@
         </div>
     </div>
 
-    <script type="module" src="js/app.js?v=108"></script>
+    <script type="module" src="js/app.js?v=109"></script>
 </body>
 </html>

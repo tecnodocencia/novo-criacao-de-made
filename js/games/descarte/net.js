@@ -1,5 +1,9 @@
 // js/games/descarte/net.js
 //
+// Também usado pelo Palpite (js/play-palpite.js): o parâmetro `prefix` troca
+// o nome dos canais ('descarte' por padrão, 'palpite' no Palpite), para as
+// salas dos dois jogos nunca se misturarem.
+//
 // Salas do Descarte a Carta no link compartilhado (play-descarte.html): alunos
 // que abrem o mesmo link e escolhem o mesmo modo se encontram aqui e jogam
 // cada um no seu computador. Usa só o Supabase Realtime (presença +
@@ -22,8 +26,8 @@ export function uid() {
 }
 
 // `onPaired({ role: 'host' | 'guest', roomId })` é chamado uma única vez.
-export function joinLobby(supabase, { shareCode, mode, me, onPaired }) {
-    const channel = supabase.channel(`descarte-lobby:${shareCode}:${mode}`, {
+export function joinLobby(supabase, { shareCode, mode, me, onPaired, prefix = 'descarte' }) {
+    const channel = supabase.channel(`${prefix}-lobby:${shareCode}:${mode}`, {
         config: { presence: { key: me.id }, broadcast: { self: false } }
     });
     const joinedAt = Date.now();
@@ -85,8 +89,8 @@ export function joinLobby(supabase, { shareCode, mode, me, onPaired }) {
 // (anfitrião -> convidado), 'action' e 'restart' (convidado -> anfitrião) e
 // 'bye' (qualquer um saiu). `onPartnerJoin(presença)` / `onPartnerLeave()`
 // avisam quando o outro aluno entra ou cai da sala.
-export function joinMatch(supabase, { roomId, me, onMessage, onPartnerJoin, onPartnerLeave }) {
-    const channel = supabase.channel(`descarte-match:${roomId}`, {
+export function joinMatch(supabase, { roomId, me, onMessage, onPartnerJoin, onPartnerLeave, prefix = 'descarte' }) {
+    const channel = supabase.channel(`${prefix}-match:${roomId}`, {
         config: { presence: { key: me.id }, broadcast: { self: false } }
     });
     let partnerHere = false;

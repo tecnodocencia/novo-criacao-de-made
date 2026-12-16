@@ -209,6 +209,23 @@ export const dbService = {
     },
 
     /**
+     * Todas as partidas de um jogo compartilhado, vitórias e derrotas — o
+     * Palpite (link: play-palpite.html) ranqueia pela pontuação de qualquer
+     * partida, não só das vitórias.
+     */
+    async listarJogadasLink(shareCode) {
+        const { data, error } = await supabase
+            .from('public_plays')
+            .select('*')
+            .eq('share_code', shareCode)
+            .order('score', { ascending: false })
+            .order('played_at', { ascending: true })
+
+        if (error) throw error
+        return data || []
+    },
+
+    /**
      * Remove uma partida específica do ranking (um jogador individual).
      * Requer a policy de DELETE em public_plays (ver
      * supabase-migrations-ranking-admin.sql) — sem ela, o Supabase retorna

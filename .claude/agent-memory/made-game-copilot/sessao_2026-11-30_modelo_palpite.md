@@ -1,6 +1,6 @@
 ---
 name: sessao_2026-11-30_modelo_palpite
-description: 3º modelo "Palpite" (inspirado no Perfil) — onde está cada parte, regras adotadas onde o documento do projeto era ambíguo, e a migration do ranking que o usuário precisa rodar
+description: 3º modelo "Palpite" (inspirado no Perfil) — onde está cada parte, regras adotadas onde o documento do projeto era ambíguo, link compartilhado com partidas em rede (2026-12-16) e a migration do ranking que o usuário precisa rodar
 metadata:
   type: project
 ---
@@ -9,8 +9,8 @@ Pedido (2026-11-30): 3º jogo do MADE, "Palpite", a partir do documento
 "JOGO PERFIL - PALPITE" (área, 4 assuntos, ≥2 palavras por assunto, 5 a 10
 dicas iguais para todas, tabela de pontos 10/8/6/3/1 e computador = 10 - pontos,
 "Perder a vez" com mais de 5 dicas, mínimo 3 palavras por partida, ranking).
-Por enquanto só jogado na plataforma (conta do professor), 1 jogador x
-computador; o computador só "pergunta"; sem tabuleiro.
+Na plataforma (conta do professor): 1 jogador x computador; o computador
+só "pergunta"; sem tabuleiro. Link compartilhado: ver seção abaixo.
 
 ## Arquivos
 - `js/games/palpite/` — model.js (regras, normalizeAnswer, pointsForStep,
@@ -38,9 +38,32 @@ Tabela própria `palpite_ranking` — rodar `supabase-migrations-palpite.sql`
 no Supabase. Sem ela o jogo funciona, mas o resultado mostra o aviso para
 rodar a migration. Jogar (tela inicial) pede o nome do jogador; Testar Jogo
 não grava. Gerenciar Ranking do dashboard lê/apaga dessa tabela quando o
-modelo é Palpite; deleteGame apaga o ranking antes do jogo (RLS confere o
-dono pelo jogo). Link público ("Compartilhar") ainda não existe para o
-Palpite (mostra aviso).
+modelo é Palpite (junto com as partidas do link, ver abaixo); deleteGame
+apaga o ranking antes do jogo (RLS confere o dono pelo jogo).
+
+## Link compartilhado (pedido 2026-12-16)
+`play-palpite.html` + `js/play-palpite.js` (cópia do esquema do Descarte):
+"1 aluno + computador", "2 alunos + computador" e "2 alunos, sem
+computador"; os modos com 2 alunos são EM REDE e só começam com os dois na
+sala (net.js do Descarte com `prefix: 'palpite'` → canais `palpite-lobby`/
+`palpite-match`). play.html e play-descarte.html redirecionam códigos do
+Palpite para lá; dashboard.shareGame gera o link.
+- Regras com 2 alunos (decisão minha, confirmar se o usuário pedir mudança):
+  revezam-se na MESMA palavra; errou, passou ("Passar a vez") ou tirou
+  "Perder a vez" → vez do colega; quem acerta ganha pointsForStep(escolhas
+  já feitas na palavra); computador (trio) fica com 10 - pontos; sem
+  computador (duo) o resto não vai para ninguém; a cada palavra começa um
+  aluno diferente; qualquer um avança/encerra.
+- Motor (player.js) reescrito: `st.logic` (só no computador que manda) +
+  `emit({fx}, view)` → fila de efeitos animados (`st.queue`, runEffect) que
+  desenha a partir de `st.view` (sem a palavra secreta). Em rede o anfitrião
+  manda cada {matchId, seq, fx, view} ao convidado; convidado manda ações
+  (pick/guess/pass/next/stop) e fica `pending` até a resposta. API:
+  `palpiteEngine` (startMatch, receive, remoteAction, stop).
+- Ranking do link: public_plays com TODAS as partidas (não só vitórias),
+  difficulty_level = modo (1 solo, 2 trio, 3 duo), code_size = participantes,
+  attempts_used = palavras jogadas. Gerenciar Ranking do Palpite junta
+  palpite_ranking + public_plays (`source` 'plataforma'/'link' no remover).
 
 ## Textos automáticos (Regra/Objetivo/Enunciado/Explicação)
 Seguem o modelo de texto do usuário (buildTexts em model.js): os "xx" são

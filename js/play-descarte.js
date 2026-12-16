@@ -11,7 +11,7 @@ import { supabase } from './supabase.js?v=2';
 import { utilsMethods } from './core/utils.js?v=9';
 import { modalMethods } from './core/modals.js?v=1';
 import { playerMethods, descarteEngine as engine } from './games/descarte/player.js?v=41';
-import { joinLobby, joinMatch, uid } from './games/descarte/net.js?v=1';
+import { joinLobby, joinMatch, uid } from './games/descarte/net.js?v=2';
 
 const MODEL_NAMES = ['Descarte a Carta', 'Eliminação'];
 const MODE_LABELS = {
@@ -344,7 +344,8 @@ async function init() {
 
         // Link de outro modelo (ex.: Código Secreto) aberto nesta página.
         if (!MODEL_NAMES.includes(data.model)) {
-            window.location.replace(`play.html${window.location.search}`);
+            const page = data.model === 'Palpite' ? 'play-palpite.html' : 'play.html';
+            window.location.replace(`${page}${window.location.search}`);
             return;
         }
         if (!data.cards || !Array.isArray(data.cards.attributes) || data.cards.attributes.length < 2) {

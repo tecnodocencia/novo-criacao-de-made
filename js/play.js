@@ -849,9 +849,13 @@ async function init() {
 
         if (error || !data) throw new Error('Jogo não encontrado ou link inválido.');
 
-        // O Descarte a Carta tem página pública própria.
+        // O Descarte a Carta e o Palpite têm páginas públicas próprias.
         if (data.model === 'Descarte a Carta' || data.model === 'Eliminação') {
             window.location.replace(`play-descarte.html${window.location.search}`);
+            return;
+        }
+        if (data.model === 'Palpite') {
+            window.location.replace(`play-palpite.html${window.location.search}`);
             return;
         }
 

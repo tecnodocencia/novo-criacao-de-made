@@ -1,38 +1,65 @@
 // js/games/palpite/player.js
-// Partida do modelo Palpite na plataforma: 1 jogador x computador, e quem
-// "pergunta" é o computador (balão do robô). Sem tabuleiro: carta da palavra
-// secreta, cartas numeradas das dicas e um campo para digitar o palpite.
+// Partida do modelo Palpite. Sem tabuleiro: carta da palavra secreta, cartas
+// numeradas das dicas e um campo para digitar o palpite; quem "pergunta" é o
+// computador (balão do robô).
 //
 // Rodada (ver "MOVIMENTO DO JOGO" no documento do projeto):
-//   sorteio do assunto (animação) → o jogador escolhe um número → a carta vira
-//   e mostra a dica → o jogador palpita (ou pede outra dica) → se errar, volta
-//   a escolher. Acertou: ganha pointsForStep() e o computador o resto (10 -
-//   pontos). Acabaram as dicas sem acerto: 0 para o jogador, 10 para o
-//   computador. "Perder a vez" (só com mais de 5 dicas) gasta uma escolha sem
+//   sorteio do assunto (animação) → quem está na vez escolhe um número → a
+//   carta vira e mostra a dica → palpita (ou passa) → se errar, escolhe-se
+//   outro número. Acertou: ganha pointsForStep() (conta todas as escolhas já
+//   feitas na palavra) e o computador, quando joga, fica com o resto (10 -
+//   pontos). Acabaram as dicas sem acerto: ninguém pontua e o computador
+//   leva 10. "Perder a vez" (só com mais de 5 dicas) gasta uma escolha sem
 //   dica e sem palpite.
-// Partida: no mínimo 3 palavras; depois disso o jogador encerra quando
-// quiser (ou quando acabarem as palavras). Resultado e ranking no modal
-// estático #modal-palpite-result (index.html); o ranking fica na tabela
-// palpite_ranking do Supabase (supabase-migrations-palpite.sql).
+// Partida: no mínimo 3 palavras; depois disso dá para encerrar quando quiser
+// (ou acaba quando acabarem as palavras).
+//
+// Jogadores (st.players) — na plataforma, sempre 1 aluno x computador. No
+// link compartilhado (js/play-palpite.js) também 2 alunos, com ou sem o
+// computador, cada um no seu computador. Com 2 alunos eles se revezam na
+// mesma palavra: errou o palpite, passou ou tirou "Perder a vez", a vez vai
+// para o colega; a cada palavra começa um aluno diferente.
+//
+// Como o estado anda (igual com 1 ou 2 computadores):
+//   - st.logic é a partida "de verdade". Só existe no computador que manda
+//     (plataforma, partida solo ou o anfitrião da partida em rede); as ações
+//     (escolher dica, palpitar, passar, próxima palavra, encerrar) mudam o
+//     st.logic na hora, em hostAction().
+//   - Cada mudança vira um efeito { fx, view } (emit): `view` é a foto da
+//     partida que dá para mostrar (sem a palavra secreta nem as dicas ainda
+//     escondidas) e `fx`, a animação. Os efeitos entram numa fila (st.queue)
+//     e são desenhados um de cada vez (runEffect), com as animações de
+//     sempre; enquanto a fila anda, os controles ficam travados.
+//   - Em rede, o anfitrião manda cada efeito para o convidado (net.send) e o
+//     convidado só desenha (receive) e devolve as ações dele (net.send).
+// Resultado no modal estático #modal-palpite-result (index.html e
+// play-palpite.html). Ranking: na plataforma, tabela palpite_ranking
+// (supabase-migrations-palpite.sql); no link, app.onPalpiteMatchEnd.
 import {
     MIN_MATCH_WORDS, MAX_POINTS, isCorrectGuess, isWordComplete, pointsForStep, slotCount, hasLoseTurn
 } from './model.js?v=5';
 import { wordCardHtml, clueCardHtml, revealedClueHtml, fillClueFace, escapeHtml } from './cards.js?v=6';
 import { applyCardFontScale } from '../../core/cardStyle.js?v=2';
-import { dbService } from '../../database.js?v=8';
+import { dbService } from '../../database.js?v=9';
 
 const LAST_PLAYER_KEY = 'made.palpite.lastPlayer';
 const DRAW_SPIN_MS = 1100;
 const DRAW_HOLD_MS = 650;
 const FLIP_MS = 520;
+const PENDING_TIMEOUT_MS = 5000;
 
 const reduceMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const pal = (app) => app.state.palpite;
 const $ = (id) => document.getElementById(id);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function later(app, ms, fn) {
     const token = pal(app)?.token;
     setTimeout(() => { if (pal(app) && pal(app).token === token) fn(); }, ms);
+}
+
+function newToken() {
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 function shuffle(arr) {
@@ -55,14 +82,30 @@ function countPlayable(game) {
     return playablePool(game).reduce((sum, list) => sum + list.length, 0);
 }
 
-function wordsLeft(st) {
-    return st.remaining.reduce((sum, list) => sum + list.length, 0);
+function poolSize(remaining) {
+    return remaining.reduce((sum, list) => sum + list.length, 0);
 }
 
 function sourceGameFor(app) {
     return app.state.isTestingFromCreator
         ? app.state.editingGame
         : app.state.games.find(g => String(g.id) === String(app.state.selectedGameIdForPlay));
+}
+
+// --- Jogadores ---
+
+const isMulti = (st) => st.players.length > 1;
+const playerName = (st, idx) => st.players[idx]?.name || 'Colega';
+// "a sua vez" / "a vez de <strong>Ana</strong>"
+function turnPhrase(st, idx) {
+    return idx === st.localIdx ? 'a sua vez' : `a vez de <strong>${escapeHtml(playerName(st, idx))}</strong>`;
+}
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function canAct(st) {
+    const cur = st?.view?.current;
+    return !!(cur && !st.view.finished && !st.busy && !st.pending
+        && (cur.phase === 'pick' || cur.phase === 'guess') && cur.turn === st.localIdx);
 }
 
 // --- Visual ---
@@ -127,10 +170,69 @@ function shake(el) {
     el.classList.add('pl-shake');
 }
 
+// Placar: um quadro por aluno (o deste computador é "Você") e o do
+// computador, quando ele joga. O da vez fica destacado.
+function scoreTiles(st) {
+    const tiles = st.players.map((p, i) => ({
+        id: `palpite-score-p${i}`,
+        cls: `is-player ${i === st.localIdx ? 'is-you' : 'is-other'}`,
+        icon: 'fa-user',
+        label: i === st.localIdx ? (isMulti(st) ? `Você (${p.name})` : 'Você') : p.name,
+        idx: i
+    }));
+    if (st.hasCpu) tiles.push({ id: 'palpite-score-cpu', cls: 'is-cpu', icon: 'fa-robot', label: 'Computador', idx: -1 });
+    return tiles;
+}
+
+function buildScoreboard(app) {
+    const st = pal(app);
+    const board = $('palpite-scoreboard');
+    if (!board) return;
+    const tiles = scoreTiles(st);
+    board.classList.toggle('is-3', tiles.length === 3);
+    board.innerHTML = tiles.map(t => `
+        <div class="pl-score ${t.cls}" data-idx="${t.idx}">
+            <span class="pl-score-label" title="${escapeHtml(t.label)}"><i class="fa-solid ${t.icon}"></i> ${escapeHtml(t.label)}</span>
+            <span id="${t.id}" class="pl-score-value">0</span>
+            <span class="pl-score-turn">na vez</span>
+        </div>`).join('');
+    st.boardFor = st.token;
+}
+
+function updateScores(app, prev) {
+    const st = pal(app);
+    const v = st.view;
+    if (!v) return;
+    if (st.boardFor !== st.token) buildScoreboard(app);
+    v.scores.forEach((s, i) => {
+        const el = $(`palpite-score-p${i}`);
+        if (prev) animateNumber(el, prev.scores[i] ?? s, s);
+        else if (el) el.innerText = String(s);
+    });
+    const cpuEl = $('palpite-score-cpu');
+    if (prev) animateNumber(cpuEl, prev.cpu ?? v.cpu, v.cpu);
+    else if (cpuEl) cpuEl.innerText = String(v.cpu);
+}
+
+function renderTurn(app) {
+    const st = pal(app);
+    const cur = st.view?.current;
+    const turn = cur && cur.phase !== 'over' && !st.view.finished && isMulti(st) ? cur.turn : null;
+    document.querySelectorAll('#palpite-scoreboard .pl-score').forEach(el => {
+        el.classList.toggle('is-turn', turn !== null && Number(el.dataset.idx) === turn);
+    });
+}
+
+function roundWho(st, r) {
+    if (!r.guessed) return '';
+    return r.by === st.localIdx ? 'você' : playerName(st, r.by);
+}
+
 function renderSide(app) {
     const st = pal(app);
     const game = app.state.activeGame;
-    if (!st || !game) return;
+    const v = st?.view;
+    if (!st || !game || !v) return;
     const info = game.disciplineInfo || {};
     const set = (id, text) => { const el = $(id); if (el) el.innerText = text || '-'; };
     set('palpite-header-title', game.name);
@@ -138,190 +240,388 @@ function renderSide(app) {
     set('palpite-header-disciplina', info.disciplina);
     set('palpite-header-serie', info.serie);
     set('palpite-header-autores', (info.autores || []).join(', ') || 'Não informado');
-    set('palpite-player-label', `Jogador: ${st.playerName}${st.isTest ? ' (teste)' : ''}`);
+    set('palpite-player-label', isMulti(st)
+        ? `Você: ${playerName(st, st.localIdx)}`
+        : `Jogador: ${playerName(st, 0)}${st.isTest ? ' (teste)' : ''}`);
     const enunciado = $('palpite-enunciado-content');
     if (enunciado) enunciado.innerHTML = game.enunciado || '';
 
-    const played = st.rounds.length;
-    const inRound = st.current && st.current.phase !== 'over';
+    const played = v.rounds.length;
+    const inRound = v.current && v.current.phase !== 'over';
     set('palpite-round-label', inRound ? `Palavra ${played + 1}` : `${played} palavra${played === 1 ? '' : 's'} jogada${played === 1 ? '' : 's'}`);
-    const left = wordsLeft(st);
-    set('palpite-words-left', `${left} na reserva`);
+    set('palpite-words-left', `${v.wordsLeft} na reserva`);
     const hint = $('palpite-round-hint');
     if (hint) {
         const missing = MIN_MATCH_WORDS - played;
-        hint.innerText = missing > 0
-            ? `Jogue pelo menos ${MIN_MATCH_WORDS} palavras (falta${missing === 1 ? '' : 'm'} ${missing}).`
-            : 'Você já pode encerrar a partida quando quiser.';
+        hint.innerText = v.finished
+            ? 'Partida encerrada.'
+            : missing > 0
+                ? `${isMulti(st) ? 'Joguem' : 'Jogue'} pelo menos ${MIN_MATCH_WORDS} palavras (falta${missing === 1 ? '' : 'm'} ${missing}).`
+                : isMulti(st) ? 'Qualquer um de vocês já pode encerrar a partida.' : 'Você já pode encerrar a partida quando quiser.';
         hint.className = `text-xs font-bold mt-1 ${missing > 0 ? 'text-amber-700' : 'text-emerald-700'}`;
     }
     const list = $('palpite-rounds');
     if (list) {
-        list.innerHTML = st.rounds.map((r, i) => `
-            <li class="pl-round-chip ${r.guessed ? 'is-hit' : 'is-miss'}" title="${escapeHtml(r.subject)}: ${escapeHtml(r.word)}">
+        list.innerHTML = v.rounds.map((r, i) => {
+            const who = isMulti(st) ? roundWho(st, r) : '';
+            const title = `${r.subject}: ${r.word}${r.guessed ? (who ? ` (acerto: ${who})` : '') : ' (ninguém acertou)'}`;
+            return `
+            <li class="pl-round-chip ${r.guessed ? 'is-hit' : 'is-miss'}" title="${escapeHtml(title)}">
                 <span class="pl-round-chip-num">${i + 1}</span>
                 <span class="pl-round-chip-word">${escapeHtml(r.word)}</span>
+                ${who ? `<span class="pl-round-chip-who">${escapeHtml(who)}</span>` : ''}
                 <span class="pl-round-chip-pts">${r.guessed ? `+${r.points}` : '0'}</span>
-            </li>`).join('');
+            </li>`;
+        }).join('');
     }
     const stopBtn = $('palpite-stop-btn');
-    if (stopBtn) stopBtn.disabled = played < MIN_MATCH_WORDS || st.finished;
+    if (stopBtn) stopBtn.disabled = played < MIN_MATCH_WORDS || v.finished;
+    renderTurn(app);
 }
 
-function setScores(app, prevYou, prevCpu) {
-    const st = pal(app);
-    animateNumber($('palpite-score-you'), prevYou ?? st.you, st.you);
-    animateNumber($('palpite-score-cpu'), prevCpu ?? st.cpu, st.cpu);
-}
-
-// Atualiza a carta da palavra, os rótulos e o formulário (sem redesenhar as
-// cartas numeradas, para não interromper a animação de virar).
+// Carta da palavra, rótulos e formulário (sem redesenhar as cartas
+// numeradas, para não interromper a animação de virar).
 function renderRoundState(app) {
     const st = pal(app);
     const game = app.state.activeGame;
-    const cur = st?.current;
-    if (!cur) return;
+    const cur = st?.view?.current;
+    if (!cur || !game) { lockControls(); return; }
     const subjectName = game.cards.subjects[cur.sIdx]?.name || 'Assunto';
+    const over = cur.phase === 'over';
+    const mine = cur.turn === st.localIdx;
+    const multi = isMulti(st);
+    const ok = canAct(st);
 
     const slot = $('palpite-word-card-slot');
     if (slot) {
-        slot.innerHTML = wordCardHtml(game, {
-            area: game.cards.area,
-            subject: subjectName,
-            word: cur.phase === 'over' ? cur.word.word : null,
-            countLabel: `${st.n} dicas${hasLoseTurn(st.n) ? ' + 1 "Perder a vez"' : ''}`,
-            id: 'palpite-word-card'
-        });
+        // Só redesenha a carta quando ela muda (palavra nova ou revelada).
+        const key = `${st.token}|${st.view.rounds.length}|${cur.sIdx}|${over ? cur.word : ''}`;
+        if (slot.dataset.key !== key) {
+            slot.dataset.key = key;
+            slot.innerHTML = wordCardHtml(game, {
+                area: game.cards.area,
+                subject: subjectName,
+                word: over ? cur.word : null,
+                countLabel: `${st.n} dicas${hasLoseTurn(st.n) ? ' + 1 "Perder a vez"' : ''}`,
+                id: 'palpite-word-card'
+            });
+        }
     }
 
     const step = $('palpite-step-label');
     if (step) {
-        step.innerHTML = cur.phase === 'over'
+        step.innerHTML = over
             ? '<span class="pl-step-num"><i class="fa-solid fa-check"></i></span> Fim da rodada: veja todas as dicas da palavra'
-            : cur.phase === 'guess'
-                ? '<span class="pl-step-num">2</span> Leia a dica e dê o seu palpite'
-                : '<span class="pl-step-num">1</span> Escolha o número de uma dica';
+            : multi && !mine
+                ? `<span class="pl-step-num is-wait"><i class="fa-solid fa-hourglass-half"></i></span> <span>Vez de <strong>${escapeHtml(playerName(st, cur.turn))}</strong>: ${cur.phase === 'guess' ? 'dando o palpite' : 'escolhendo uma dica'}</span>`
+                : cur.phase === 'guess'
+                    ? `<span class="pl-step-num">2</span> ${multi ? 'Sua vez: leia' : 'Leia'} a dica e dê o seu palpite`
+                    : `<span class="pl-step-num">1</span> ${multi ? 'Sua vez: escolha' : 'Escolha'} o número de uma dica`;
     }
 
-    const canGuess = cur.phase === 'guess';
+    const canGuess = ok && cur.phase === 'guess';
     const input = $('palpite-guess-input');
     const guessBtn = $('palpite-guess-btn');
     const skipBtn = $('palpite-skip-btn');
     const form = $('palpite-guess-form');
     if (input) {
         input.disabled = !canGuess;
-        input.placeholder = canGuess ? 'Digite a palavra secreta' : 'Escolha uma dica primeiro';
+        input.placeholder = canGuess
+            ? 'Digite a palavra secreta'
+            : over ? 'Fim da rodada'
+            : multi && !mine ? `Vez de ${playerName(st, cur.turn)}...`
+            : 'Escolha uma dica primeiro';
     }
     if (guessBtn) guessBtn.disabled = !canGuess;
-    if (skipBtn) skipBtn.disabled = !canGuess;
-    if (form) form.classList.toggle('is-active', canGuess);
+    if (skipBtn) {
+        skipBtn.disabled = !canGuess;
+        skipBtn.innerText = multi ? 'Passar a vez' : 'Ver outra dica';
+        skipBtn.title = multi
+            ? 'Não sabe ainda? Passe a vez para o colega sem dar palpite.'
+            : 'Não sabe ainda? Escolha outra dica sem dar palpite.';
+    }
+    if (form) {
+        form.classList.toggle('is-active', canGuess);
+        form.classList.toggle('is-waiting', multi && !over && !mine);
+    }
 
     const worth = $('palpite-worth');
     const unit = $('palpite-worth-unit');
     const worthLabel = $('palpite-worth-label');
+    const last = st.view.rounds[st.view.rounds.length - 1];
     const nextStep = cur.phase === 'guess' ? cur.picked.length : cur.picked.length + 1;
-    const pts = cur.phase === 'over' ? (st.rounds[st.rounds.length - 1]?.points ?? 0) : pointsForStep(nextStep, cur.slots.length);
-    if (worthLabel) worthLabel.innerText = cur.phase === 'over' ? 'Você fez' : 'Valendo';
+    const pts = over ? (last?.points ?? 0) : pointsForStep(nextStep, cur.total);
+    if (worthLabel) {
+        worthLabel.innerText = !over ? 'Valendo'
+            : !multi ? 'Você fez'
+            : !last?.guessed ? 'Ninguém fez'
+            : last.by === st.localIdx ? 'Você fez' : 'Colega fez';
+    }
     if (worth) worth.innerText = String(pts);
     if (unit) unit.innerText = pts === 1 ? 'ponto' : 'pontos';
 
     document.querySelectorAll('#palpite-clue-cards .pl-clue-card').forEach(btn => {
         const idx = Number(btn.dataset.slot);
-        btn.disabled = cur.phase !== 'pick' || cur.picked.includes(idx);
+        btn.disabled = !ok || cur.phase !== 'pick' || cur.picked.includes(idx);
     });
+    $('palpite-clue-cards')?.classList.toggle('is-waiting', multi && !over && !mine);
 
     const wrong = $('palpite-wrong-guesses');
     if (wrong) {
         wrong.innerHTML = cur.wrong.length
-            ? `<span class="pl-wrong-label">Palpites errados:</span> ${cur.wrong.map(w => `<span class="pl-wrong-chip">${escapeHtml(w)}</span>`).join('')}`
+            ? `<span class="pl-wrong-label">Palpites errados:</span> ${cur.wrong.map(w => `<span class="pl-wrong-chip"${multi ? ` title="Palpite de ${escapeHtml(playerName(st, w.by))}"` : ''}>${multi ? `<em>${escapeHtml(w.by === st.localIdx ? 'você' : playerName(st, w.by))}:</em> ` : ''}${escapeHtml(w.text)}</span>`).join('')}`
             : '';
     }
+    renderTurn(app);
+}
+
+// Sem palavra em jogo (ex.: partida encerrada no meio): nada clicável.
+function lockControls() {
+    ['palpite-guess-input', 'palpite-guess-btn', 'palpite-skip-btn'].forEach(id => { const el = $(id); if (el) el.disabled = true; });
+    $('palpite-guess-form')?.classList.remove('is-active', 'is-waiting');
+    document.querySelectorAll('#palpite-clue-cards .pl-clue-card').forEach(btn => { btn.disabled = true; });
 }
 
 function renderClueCards(app, { deal = false } = {}) {
     const st = pal(app);
-    const cur = st?.current;
+    const cur = st?.view?.current;
     const wrap = $('palpite-clue-cards');
     if (!wrap || !cur) return;
     const game = app.state.activeGame;
+    const over = cur.phase === 'over';
     wrap.classList.toggle('is-dealing', deal && !reduceMotion());
-    wrap.innerHTML = cur.slots.map((s, i) => clueCardHtml(game, {
-        number: i + 1,
-        state: cur.picked.includes(i) ? 'up' : 'down',
-        isLose: s.type === 'lose' && cur.picked.includes(i),
-        index: i,
-        slot: i
-    })).join('');
+    wrap.innerHTML = Array.from({ length: cur.total }, (_, i) => {
+        const picked = cur.picked.includes(i);
+        const isLose = picked ? cur.lose.includes(i) : (over && cur.faces?.[i] === 'lose');
+        return clueCardHtml(game, {
+            number: i + 1,
+            state: picked || over ? 'up' : 'down',
+            isLose,
+            index: i,
+            slot: i
+        });
+    }).join('');
     wrap.querySelectorAll('.pl-clue-card').forEach(btn => {
-        btn.onclick = () => app.palpitePickClue(Number(btn.dataset.slot));
+        const i = Number(btn.dataset.slot);
+        if (over && !cur.picked.includes(i)) btn.classList.add('is-unused');
+        btn.onclick = () => app.palpitePickClue(i);
     });
     const revealed = $('palpite-revealed');
     if (revealed) revealed.innerHTML = cur.revealed.slice().reverse().map(r => revealedClueHtml(r)).join('');
 }
 
-// --- Fluxo da partida ---
-
-function startMatch(app, sourceGame, playerName, isTest) {
-    app.state.activeGame = JSON.parse(JSON.stringify(sourceGame));
-    const game = app.state.activeGame;
-    const n = Number(game.cards?.numDicas) || 5;
-    app.state.palpite = {
-        token: `${Date.now()}-${Math.random()}`,
-        playerName,
-        isTest,
-        gameId: sourceGame.id,
-        n,
-        remaining: playablePool(game),
-        rounds: [],
-        current: null,
-        you: 0,
-        cpu: 0,
-        finished: false
-    };
-    applyCardFontScale(game);
-    app.switchView('player');
-    document.getElementById('back-from-player-btn')?.classList.remove('hidden');
-    document.getElementById('save-from-player-btn')?.classList.toggle('hidden', !isTest);
-    const youEl = $('palpite-score-you'); if (youEl) youEl.innerText = '0';
-    const cpuEl = $('palpite-score-cpu'); if (cpuEl) cpuEl.innerText = '0';
-    $('palpite-round-overlay')?.classList.add('hidden');
-    nextRound(app);
+// Desenho completo a partir de st.view (sem animação).
+function renderAll(app) {
+    const st = pal(app);
+    if (!st?.view) return;
+    if (st.boardFor !== st.token) buildScoreboard(app);
+    updateScores(app, null);
+    renderSide(app);
+    const cur = st.view.current;
+    if (cur) {
+        renderRoundState(app);
+        const wrap = $('palpite-clue-cards');
+        if (wrap && wrap.children.length !== cur.total) renderClueCards(app);
+    }
 }
 
-function nextRound(app) {
+// --- Fila de efeitos (desenho) ---
+
+function push(app, fx, view) {
     const st = pal(app);
-    const game = app.state.activeGame;
-    const available = st.remaining.map((list, sIdx) => (list.length ? sIdx : -1)).filter(i => i >= 0);
-    if (!available.length) { finishMatch(app); return; }
+    if (!st) return;
+    st.queue.push({ fx, view });
+    if (!st.busy) drain(app);
+}
 
-    const sIdx = available[Math.floor(Math.random() * available.length)];
-    const list = st.remaining[sIdx];
-    const wIdx = list.splice(Math.floor(Math.random() * list.length), 1)[0];
-    const word = game.cards.subjects[sIdx].words[wIdx];
+function drain(app) {
+    const st = pal(app);
+    if (!st) return;
+    const item = st.queue.shift();
+    if (!item) {
+        st.busy = false;
+        onIdle(app);
+        return;
+    }
+    st.busy = true;
+    const token = st.token;
+    let finished = false;
+    const done = () => {
+        if (finished || pal(app)?.token !== token) return;
+        finished = true;
+        drain(app);
+    };
+    try {
+        runEffect(app, item.fx || {}, item.view, done);
+    } catch (err) {
+        console.error('Palpite: erro ao desenhar a jogada', err);
+        st.view = item.view;
+        renderAll(app);
+        done();
+    }
+}
 
-    // Casas numeradas: as N dicas + "Perder a vez" (com mais de 5 dicas),
-    // em ordem sorteada a cada rodada.
-    const slots = shuffle([
-        ...word.clues.slice(0, st.n).map((html, clueIdx) => ({ type: 'clue', clueIdx, html })),
-        ...(hasLoseTurn(st.n) ? [{ type: 'lose' }] : [])
-    ]);
-    st.current = { sIdx, wIdx, word, slots, picked: [], revealed: [], wrong: [], phase: 'draw' };
-
-    $('palpite-round-overlay')?.classList.add('hidden');
-    const input = $('palpite-guess-input');
-    if (input) input.value = '';
-    renderSide(app);
+function onIdle(app) {
+    const st = pal(app);
+    if (!st?.view) return;
     renderRoundState(app);
-    const cardsWrap = $('palpite-clue-cards'); if (cardsWrap) cardsWrap.innerHTML = '';
-    const revealed = $('palpite-revealed'); if (revealed) revealed.innerHTML = '';
-    setHost(app, 'Vou sortear um assunto...');
-    playDraw(app, sIdx, () => {
-        st.current.phase = 'pick';
-        renderRoundState(app);
-        renderClueCards(app, { deal: true });
-        const subjectName = game.cards.subjects[sIdx].name;
-        setHost(app, `Assunto sorteado: <strong>${escapeHtml(subjectName)}</strong>. Esta palavra tem <strong>${st.n} dicas</strong>${hasLoseTurn(st.n) ? ' e um "Perder a vez" escondido' : ''}. Escolha o número de uma dica!`);
-    });
+    const cur = st.view.current;
+    if (canAct(st) && cur.phase === 'guess') {
+        const input = $('palpite-guess-input');
+        if (input && document.activeElement !== input) input.focus();
+    }
+}
+
+function runEffect(app, fx, view, done) {
+    const st = pal(app);
+    const prev = st.view;
+    const game = app.state.activeGame;
+    const multi = isMulti(st);
+    const by = fx.by;
+    const byMe = by === st.localIdx;
+    const byName = escapeHtml(playerName(st, by));
+
+    switch (fx.fx) {
+        case 'round': {
+            st.view = view;
+            const cur = view.current;
+            const subjectName = game.cards.subjects[cur.sIdx]?.name || '';
+            $('palpite-round-overlay')?.classList.add('hidden');
+            const resultModal = $('modal-palpite-result');
+            if (resultModal) resultModal.style.display = 'none';
+            const input = $('palpite-guess-input');
+            if (input) input.value = '';
+            if (st.boardFor !== st.token) buildScoreboard(app);
+            updateScores(app, null);
+            renderSide(app);
+            renderRoundState(app);
+            const cardsWrap = $('palpite-clue-cards'); if (cardsWrap) cardsWrap.innerHTML = '';
+            const revealed = $('palpite-revealed'); if (revealed) revealed.innerHTML = '';
+            const wrong = $('palpite-wrong-guesses'); if (wrong) wrong.innerHTML = '';
+            setHost(app, 'Vou sortear um assunto...');
+            playDraw(app, cur.sIdx, () => {
+                renderClueCards(app, { deal: true });
+                renderRoundState(app);
+                const intro = `Assunto sorteado: <strong>${escapeHtml(subjectName)}</strong>. Esta palavra tem <strong>${st.n} dicas</strong>${hasLoseTurn(st.n) ? ' e um "Perder a vez" escondido' : ''}.`;
+                const who = !multi
+                    ? ' Escolha o número de uma dica!'
+                    : cur.turn === st.localIdx
+                        ? ' <strong>Você começa</strong>: escolha o número de uma dica!'
+                        : ` Quem começa é <strong>${escapeHtml(playerName(st, cur.turn))}</strong>.`;
+                setHost(app, intro + who);
+                done();
+            });
+            return;
+        }
+
+        case 'pick': {
+            const btn = document.querySelector(`#palpite-clue-cards .pl-clue-card[data-slot="${fx.slot}"]`);
+            fillClueFace(btn, fx.slot + 1, !!fx.isLose);
+            renderRoundState(app);
+            later(app, reduceMotion() ? 0 : FLIP_MS, () => {
+                st.view = view;
+                const cur = view.current;
+                if (fx.isLose) {
+                    shake(btn);
+                    renderRoundState(app);
+                    const lead = multi && !byMe ? `<strong>${byName}</strong> tirou o número ${fx.slot + 1}: ` : `O número ${fx.slot + 1} não tinha dica. `;
+                    setHost(app, `<strong>Perdeu a vez!</strong> ${lead}${multi ? `Agora é ${turnPhrase(st, cur.turn)}.` : 'Escolha outro número.'}`, 'is-warn');
+                    done();
+                    return;
+                }
+                const r = cur.revealed[cur.revealed.length - 1];
+                const list = $('palpite-revealed');
+                if (list && r) {
+                    list.querySelectorAll('.is-new').forEach(li => li.classList.remove('is-new'));
+                    list.insertAdjacentHTML('afterbegin', revealedClueHtml({ number: r.number, html: r.html, isNew: true }));
+                }
+                renderRoundState(app);
+                const pts = pointsForStep(cur.picked.length, cur.total);
+                const worth = `<strong>${plural(pts, 'ponto', 'pontos')}</strong>`;
+                setHost(app, !multi || byMe
+                    ? `Qual é a palavra? Se acertar agora, vale ${worth}.`
+                    : `<strong>${byName}</strong> escolheu a dica ${fx.slot + 1}. Aguarde o palpite (vale ${worth}).`);
+                done();
+            });
+            return;
+        }
+
+        case 'wrong': {
+            st.view = view;
+            const cur = view.current;
+            shake($('palpite-guess-form'));
+            if (byMe) { const input = $('palpite-guess-input'); if (input) input.value = ''; }
+            renderRoundState(app);
+            const text = escapeHtml(fx.text || '');
+            if (!multi) setHost(app, `Não é <strong>${text}</strong>. Escolha outra dica!`, 'is-warn');
+            else if (byMe) setHost(app, `Não é <strong>${text}</strong>. Agora é ${turnPhrase(st, cur.turn)}.`, 'is-warn');
+            else setHost(app, `<strong>${byName}</strong> palpitou <strong>${text}</strong> e errou. ${cap(turnPhrase(st, cur.turn))}: escolha outra dica!`, 'is-warn');
+            done();
+            return;
+        }
+
+        case 'pass': {
+            st.view = view;
+            const cur = view.current;
+            renderRoundState(app);
+            if (!multi) setHost(app, 'Tudo bem! Escolha o número da próxima dica.');
+            else if (byMe) setHost(app, `Você passou a vez. Agora é ${turnPhrase(st, cur.turn)}.`);
+            else setHost(app, `<strong>${byName}</strong> passou a vez. ${cap(turnPhrase(st, cur.turn))}: escolha o número de uma dica!`);
+            done();
+            return;
+        }
+
+        case 'end': {
+            st.view = view;
+            const cur = view.current;
+            if (byMe && fx.guessed) { const input = $('palpite-guess-input'); if (input) input.value = ''; }
+            renderRoundState(app);
+            renderSide(app);
+            updateScores(app, prev);
+            // Mostra todas as cartas viradas (as que faltavam também), para
+            // ver as dicas que não foram usadas.
+            later(app, 250, () => {
+                (cur.faces || []).forEach((type, i) => {
+                    if (cur.picked.includes(i)) return;
+                    const btn = document.querySelector(`#palpite-clue-cards .pl-clue-card[data-slot="${i}"]`);
+                    if (btn) { btn.classList.add('is-unused'); fillClueFace(btn, i + 1, type === 'lose'); }
+                });
+            });
+            const word = `<strong>${escapeHtml(cur.word || '')}</strong>`;
+            if (fx.guessed) {
+                setHost(app, !multi || byMe
+                    ? `<strong>Acertou!</strong> A palavra era ${word}.`
+                    : `<strong>${byName} acertou!</strong> A palavra era ${word}.`, 'is-good');
+                later(app, 120, () => confettiAt($('palpite-word-card')));
+            } else {
+                setHost(app, `Acabaram as dicas! A palavra era ${word}.`, 'is-warn');
+            }
+            later(app, reduceMotion() ? 200 : 1100, () => {
+                showRoundOverlay(app);
+                done();
+            });
+            return;
+        }
+
+        case 'finish': {
+            st.view = view;
+            $('palpite-round-overlay')?.classList.add('hidden');
+            renderSide(app);
+            updateScores(app, null);
+            if (view.current) renderRoundState(app);
+            showResultModal(app, fx);
+            done();
+            return;
+        }
+
+        default: { // 'sync': só redesenha
+            st.view = view;
+            renderAll(app);
+            const cards = $('palpite-clue-cards');
+            if (cards && view.current) renderClueCards(app);
+            done();
+        }
+    }
 }
 
 // Sorteio animado do assunto: os nomes dos 4 assuntos passam rápido e param no
@@ -370,138 +670,14 @@ function playDraw(app, chosenIdx, done) {
     tick();
 }
 
-function remainingClueSlots(cur) {
-    return cur.slots.filter((s, i) => s.type === 'clue' && !cur.picked.includes(i)).length;
-}
-
-function pickClue(app, slotIdx) {
-    const st = pal(app);
-    const cur = st?.current;
-    if (!cur || cur.phase !== 'pick' || cur.picked.includes(slotIdx)) return;
-    const slot = cur.slots[slotIdx];
-    if (!slot) return;
-    cur.picked.push(slotIdx);
-
-    const btn = document.querySelector(`#palpite-clue-cards .pl-clue-card[data-slot="${slotIdx}"]`);
-    fillClueFace(btn, slotIdx + 1, slot.type === 'lose');
-
-    if (slot.type === 'lose') {
-        cur.phase = 'flipping';
-        renderRoundState(app);
-        later(app, reduceMotion() ? 0 : FLIP_MS, () => {
-            shake(btn);
-            cur.phase = 'pick';
-            renderRoundState(app);
-            setHost(app, `<strong>Perdeu a vez!</strong> O número ${slotIdx + 1} não tinha dica. Escolha outro número.`, 'is-warn');
-            if (!remainingClueSlots(cur)) endRound(app, false);
-        });
-        return;
-    }
-
-    cur.phase = 'flipping';
-    renderRoundState(app);
-    later(app, reduceMotion() ? 0 : FLIP_MS, () => {
-        cur.revealed.push({ number: slotIdx + 1, html: slot.html });
-        const list = $('palpite-revealed');
-        if (list) {
-            list.querySelectorAll('.is-new').forEach(li => li.classList.remove('is-new'));
-            list.insertAdjacentHTML('afterbegin', revealedClueHtml({ number: slotIdx + 1, html: slot.html, isNew: true }));
-        }
-        cur.phase = 'guess';
-        renderRoundState(app);
-        const pts = pointsForStep(cur.picked.length, cur.slots.length);
-        setHost(app, `Qual é a palavra? Se acertar agora, vale <strong>${pts} ponto${pts === 1 ? '' : 's'}</strong>.`);
-        const input = $('palpite-guess-input');
-        if (input) { input.value = ''; input.focus(); }
-    });
-}
-
-function submitGuess(app) {
-    const st = pal(app);
-    const cur = st?.current;
-    if (!cur || cur.phase !== 'guess') return;
-    const input = $('palpite-guess-input');
-    const text = (input?.value || '').trim();
-    if (!text) {
-        shake($('palpite-guess-form'));
-        setHost(app, 'Digite a palavra antes de palpitar, ou escolha <strong>Ver outra dica</strong>.', 'is-warn');
-        input?.focus();
-        return;
-    }
-    if (isCorrectGuess(text, cur.word)) {
-        endRound(app, true);
-        return;
-    }
-    cur.wrong.push(text);
-    shake($('palpite-guess-form'));
-    if (input) input.value = '';
-    if (!remainingClueSlots(cur)) { endRound(app, false); return; }
-    cur.phase = 'pick';
-    renderRoundState(app);
-    setHost(app, `Não é <strong>${escapeHtml(text)}</strong>. Escolha outra dica!`, 'is-warn');
-}
-
-function skipClue(app) {
-    const st = pal(app);
-    const cur = st?.current;
-    if (!cur || cur.phase !== 'guess') return;
-    if (!remainingClueSlots(cur)) { endRound(app, false); return; }
-    cur.phase = 'pick';
-    renderRoundState(app);
-    setHost(app, 'Tudo bem! Escolha o número da próxima dica.');
-}
-
-function endRound(app, guessed) {
-    const st = pal(app);
-    const cur = st.current;
-    const game = app.state.activeGame;
-    const points = guessed ? pointsForStep(cur.picked.length, cur.slots.length) : 0;
-    const cpuPoints = MAX_POINTS - points;
-    const prevYou = st.you;
-    const prevCpu = st.cpu;
-    cur.phase = 'over';
-    st.you += points;
-    st.cpu += cpuPoints;
-    const subjectName = game.cards.subjects[cur.sIdx]?.name || '';
-    st.rounds.push({
-        subject: subjectName,
-        word: cur.word.word,
-        guessed,
-        cluesUsed: cur.revealed.length,
-        picks: cur.picked.length,
-        points,
-        cpuPoints
-    });
-
-    renderRoundState(app);
-    renderSide(app);
-    setScores(app, prevYou, prevCpu);
-
-    // Mostra todas as cartas viradas (as que faltavam também), para o jogador
-    // ver as dicas que não usou.
-    later(app, 250, () => {
-        cur.slots.forEach((s, i) => {
-            if (cur.picked.includes(i)) return;
-            const btn = document.querySelector(`#palpite-clue-cards .pl-clue-card[data-slot="${i}"]`);
-            if (btn) { btn.classList.add('is-unused'); fillClueFace(btn, i + 1, s.type === 'lose'); }
-        });
-    });
-
-    if (guessed) {
-        setHost(app, `<strong>Acertou!</strong> A palavra era <strong>${escapeHtml(cur.word.word)}</strong>.`, 'is-good');
-        later(app, 120, () => confettiAt($('palpite-word-card')));
-    } else {
-        setHost(app, `Acabaram as dicas! A palavra era <strong>${escapeHtml(cur.word.word)}</strong>.`, 'is-warn');
-    }
-    later(app, reduceMotion() ? 200 : 1100, () => showRoundOverlay(app));
-}
-
 function showRoundOverlay(app) {
     const st = pal(app);
-    const last = st.rounds[st.rounds.length - 1];
+    const v = st.view;
+    const last = v.rounds[v.rounds.length - 1];
     const game = app.state.activeGame;
     const overlay = $('palpite-round-overlay');
     if (!overlay || !last) return;
+    const multi = isMulti(st);
 
     const icon = $('palpite-round-icon');
     if (icon) {
@@ -509,34 +685,49 @@ function showRoundOverlay(app) {
         icon.innerHTML = last.guessed ? '<i class="fa-solid fa-star"></i>' : '<i class="fa-solid fa-hourglass-end"></i>';
     }
     const title = $('palpite-round-title');
-    if (title) title.innerText = last.guessed
-        ? (last.picks === 1 ? 'Acertou de primeira!' : 'Acertou!')
-        : 'Não foi dessa vez';
+    if (title) {
+        const first = last.picks === 1 ? ' de primeira' : '';
+        title.innerText = !last.guessed ? 'Não foi dessa vez'
+            : !multi ? `Acertou${first}!`
+            : last.by === st.localIdx ? `Você acertou${first}!`
+            : `${playerName(st, last.by)} acertou${first}!`;
+    }
     const card = $('palpite-round-card');
     if (card) card.innerHTML = wordCardHtml(game, {
         area: game.cards.area,
         subject: last.subject,
         word: last.word,
-        countLabel: last.guessed ? `acertou com ${last.cluesUsed} dica${last.cluesUsed === 1 ? '' : 's'}` : 'dicas esgotadas',
+        countLabel: last.guessed ? `acertou com ${plural(last.cluesUsed, 'dica', 'dicas')}` : 'dicas esgotadas',
         extraClass: 'is-result'
     });
-    const you = $('palpite-round-you'); if (you) you.innerText = `+${last.points}`;
-    const cpu = $('palpite-round-cpu'); if (cpu) cpu.innerText = `+${last.cpuPoints}`;
+    const points = $('palpite-round-points');
+    if (points) {
+        const entries = st.players.map((p, i) => ({
+            cls: i === st.localIdx ? 'pl-result-points-you' : 'pl-result-points-other',
+            label: i === st.localIdx ? 'Você' : p.name,
+            value: last.guessed && last.by === i ? last.points : 0
+        }));
+        if (st.hasCpu) entries.push({ cls: 'pl-result-points-cpu', label: 'Computador', value: last.cpuPoints });
+        points.classList.toggle('is-3', entries.length === 3);
+        points.innerHTML = entries.map(e => `<div class="${e.cls}"><span title="${escapeHtml(e.label)}">${escapeHtml(e.label)}</span><strong>+${e.value}</strong></div>`).join('');
+    }
 
-    const left = wordsLeft(st);
-    const canStop = st.rounds.length >= MIN_MATCH_WORDS;
+    const left = v.wordsLeft;
+    const canStop = v.rounds.length >= MIN_MATCH_WORDS;
     const note = $('palpite-round-note');
     if (note) {
-        const missing = MIN_MATCH_WORDS - st.rounds.length;
-        note.innerText = !left
+        const missing = MIN_MATCH_WORDS - v.rounds.length;
+        note.innerText = (!left
             ? 'Essa foi a última palavra do jogo.'
             : missing > 0
-                ? `Faltam ${missing} palavra${missing === 1 ? '' : 's'} para você poder encerrar a partida.`
-                : `Ainda há ${left} palavra${left === 1 ? '' : 's'}. Continue ou encerre quando quiser.`;
+                ? `Falta${missing === 1 ? '' : 'm'} ${plural(missing, 'palavra', 'palavras')} para ${multi ? 'vocês poderem' : 'você poder'} encerrar a partida.`
+                : `Ainda há ${plural(left, 'palavra', 'palavras')}. Continue ou encerre quando quiser.`)
+            + (st.net ? ' Qualquer um dos dois pode avançar.' : '');
     }
     const next = $('palpite-next-btn');
     if (next) {
         next.innerHTML = left ? 'Próxima palavra <i class="fa-solid fa-arrow-right"></i>' : 'Ver resultado <i class="fa-solid fa-trophy"></i>';
+        next.disabled = false;
     }
     $('palpite-end-btn')?.classList.toggle('hidden', !canStop || !left);
     overlay.classList.remove('hidden');
@@ -544,53 +735,93 @@ function showRoundOverlay(app) {
     setTimeout(() => next?.focus(), 50);
 }
 
-function finishMatch(app) {
-    const st = pal(app);
-    if (!st || st.finished) return;
-    st.finished = true;
-    st.current = st.current && st.current.phase === 'over' ? st.current : null;
-    $('palpite-round-overlay')?.classList.add('hidden');
-    renderSide(app);
-    showResultModal(app);
+// --- Resultado + ranking ---
+
+function standings(st) {
+    const v = st.view;
+    const entries = st.players.map((p, i) => ({ idx: i, name: p.name, score: v.scores[i] || 0 }));
+    if (st.hasCpu) entries.push({ idx: -1, name: 'Computador', score: v.cpu });
+    const best = Math.max(...entries.map(e => e.score));
+    const winners = entries.filter(e => e.score === best);
+    return { entries, best, winners };
 }
 
-// --- Resultado + ranking (Supabase) ---
-
-async function showResultModal(app) {
+async function showResultModal(app, fx = {}) {
     const st = pal(app);
     const game = app.state.activeGame;
     const modal = $('modal-palpite-result');
     if (!st || !game || !modal) return;
+    const v = st.view;
+    const multi = isMulti(st);
+    const { entries, winners } = standings(st);
+    const tie = winners.length > 1;
+    const winner = tie ? null : winners[0];
+    const won = !tie && winner.idx === st.localIdx;
 
-    const won = st.you > st.cpu;
-    const tie = st.you === st.cpu;
     const icon = $('palpite-result-icon');
-    if (icon) icon.className = `fa-solid ${won ? 'fa-trophy text-amber-500' : tie ? 'fa-handshake text-sky-500' : 'fa-robot text-slate-500'} text-3xl`;
+    if (icon) {
+        icon.className = `fa-solid ${won ? 'fa-trophy text-amber-500'
+            : tie ? 'fa-handshake text-sky-500'
+            : winner.idx === -1 ? 'fa-robot text-slate-500'
+            : 'fa-medal text-slate-400'} text-3xl`;
+    }
     const title = $('palpite-result-title');
-    if (title) title.innerText = won ? 'Você venceu!' : tie ? 'Empate!' : 'O computador venceu!';
+    if (title) title.innerText = won ? 'Você venceu!' : tie ? 'Empate!' : winner.idx === -1 ? 'O computador venceu!' : `${winner.name} venceu!`;
     const subtitle = $('palpite-result-subtitle');
-    if (subtitle) subtitle.innerText = `${st.playerName} • ${st.rounds.length} palavra${st.rounds.length === 1 ? '' : 's'} • ${st.rounds.filter(r => r.guessed).length} acerto${st.rounds.filter(r => r.guessed).length === 1 ? '' : 's'}`;
-    const you = $('palpite-result-you'); if (you) you.innerText = String(st.you);
-    const cpu = $('palpite-result-cpu'); if (cpu) cpu.innerText = String(st.cpu);
-    $('palpite-result-you-tile')?.classList.toggle('is-winner', won);
-    $('palpite-result-cpu-tile')?.classList.toggle('is-winner', !won && !tie);
+    if (subtitle) {
+        const words = plural(v.rounds.length, 'palavra', 'palavras');
+        const hits = (i) => v.rounds.filter(r => r.guessed && r.by === i).length;
+        let text = multi
+            ? `${words} • acertos: ${st.players.map((p, i) => `${i === st.localIdx ? 'você' : p.name} ${hits(i)}`).join(', ')}`
+            : `${playerName(st, 0)} • ${words} • ${plural(hits(0), 'acerto', 'acertos')}`;
+        if (multi && fx.by != null && fx.by !== st.localIdx) text += ` • ${playerName(st, fx.by)} encerrou a partida`;
+        subtitle.innerText = text;
+    }
+    const scores = $('palpite-result-scores');
+    if (scores) {
+        scores.classList.toggle('is-3', entries.length === 3);
+        scores.innerHTML = entries.map(e => `
+            <div class="pl-final-score ${winners.includes(e) && !tie ? 'is-winner' : ''} ${e.idx === st.localIdx ? 'is-you' : ''}">
+                <span title="${escapeHtml(e.name)}"><i class="fa-solid ${e.idx === -1 ? 'fa-robot' : 'fa-user'}"></i> ${escapeHtml(e.idx === st.localIdx ? (multi ? `Você (${e.name})` : 'Você') : e.name)}</span>
+                <strong>${e.score}</strong>
+            </div>`).join('');
+    }
 
     const rounds = $('palpite-result-rounds');
     if (rounds) {
-        rounds.innerHTML = st.rounds.map((r, i) => `
+        rounds.innerHTML = v.rounds.map((r, i) => {
+            const who = r.guessed ? (multi ? `${roundWho(st, r)} acertou` : 'acertou') : (multi ? 'ninguém acertou' : 'não acertou');
+            return `
             <li class="pl-summary-row ${r.guessed ? 'is-hit' : 'is-miss'}">
                 <span class="pl-summary-num">${i + 1}</span>
                 <span class="min-w-0 flex-1">
                     <span class="block font-black text-slate-800 truncate">${escapeHtml(r.word)}</span>
-                    <span class="block text-[11px] text-slate-500">${escapeHtml(r.subject)} • ${r.guessed ? `acertou com ${r.cluesUsed} dica${r.cluesUsed === 1 ? '' : 's'}` : 'não acertou'}</span>
+                    <span class="block text-[11px] text-slate-500">${escapeHtml(r.subject)} • ${escapeHtml(cap(who))}${r.guessed ? ` com ${plural(r.cluesUsed, 'dica', 'dicas')}` : ''}</span>
                 </span>
-                <span class="pl-summary-pts"><strong>+${r.points}</strong><span><i class="fa-solid fa-robot"></i> +${r.cpuPoints}</span></span>
-            </li>`).join('');
+                <span class="pl-summary-pts"><strong>+${r.points}</strong>${st.hasCpu ? `<span><i class="fa-solid fa-robot"></i> +${r.cpuPoints}</span>` : ''}</span>
+            </li>`;
+        }).join('');
     }
     modal.style.display = 'flex';
 
     const rankingEl = $('palpite-result-ranking');
     if (!rankingEl) return;
+    const result = {
+        score: v.scores[st.localIdx] || 0,
+        won,
+        tie: tie && winners.some(w => w.idx === st.localIdx),
+        wordsPlayed: v.rounds.length,
+        wordsGuessed: v.rounds.filter(r => r.guessed && r.by === st.localIdx).length,
+        computerScore: v.cpu,
+        players: entries.length
+    };
+    // Link compartilhado (js/play-palpite.js): ranking em public_plays.
+    if (typeof app.onPalpiteMatchEnd === 'function') {
+        if (st.rankingSaved) return;
+        st.rankingSaved = true;
+        app.onPalpiteMatchEnd(result, rankingEl);
+        return;
+    }
     if (st.isTest) {
         rankingEl.innerHTML = '<p class="pl-ranking-msg"><i class="fa-solid fa-flask mr-1"></i> Partida de teste: o resultado não entra no ranking. Use o botão <strong>Jogar</strong> na tela inicial para valer.</p>';
         return;
@@ -604,11 +835,11 @@ async function showResultModal(app) {
         if (!st.rankingEntryId) {
             const row = await dbService.salvarRankingPalpite({
                 jogoId: st.gameId,
-                playerName: st.playerName,
-                score: st.you,
-                computerScore: st.cpu,
-                wordsPlayed: st.rounds.length,
-                wordsGuessed: st.rounds.filter(r => r.guessed).length
+                playerName: playerName(st, 0),
+                score: result.score,
+                computerScore: result.computerScore,
+                wordsPlayed: result.wordsPlayed,
+                wordsGuessed: result.wordsGuessed
             });
             st.rankingEntryId = row?.id || 'saved';
         }
@@ -640,6 +871,308 @@ function renderRanking(el, rows, highlightId) {
         </li>`).join('')}</ol>`;
 }
 
+// --- Partida "de verdade" (st.logic): só no computador que manda ---
+
+// Foto da partida que pode ser mostrada (e enviada ao convidado): sem a
+// palavra secreta nem as dicas ainda escondidas.
+function makeView(st, game) {
+    const L = st.logic;
+    const cur = L.current;
+    return {
+        players: st.players.map(p => ({ name: p.name })),
+        hasCpu: st.hasCpu,
+        mode: st.mode,
+        n: st.n,
+        scores: L.scores.slice(),
+        cpu: L.cpu,
+        rounds: L.rounds.map(r => ({ ...r })),
+        wordsLeft: poolSize(L.remaining),
+        finished: L.finished,
+        current: cur ? {
+            sIdx: cur.sIdx,
+            subject: game.cards.subjects[cur.sIdx]?.name || '',
+            total: cur.slots.length,
+            picked: cur.picked.slice(),
+            lose: cur.picked.filter(i => cur.slots[i].type === 'lose'),
+            revealed: cur.revealed.map(r => ({ ...r })),
+            wrong: cur.wrong.map(w => ({ ...w })),
+            turn: cur.turn,
+            phase: cur.phase,
+            word: cur.phase === 'over' ? cur.word.word : null,
+            faces: cur.phase === 'over' ? cur.slots.map(s => s.type) : null
+        } : null
+    };
+}
+
+function emit(app, fx) {
+    const st = pal(app);
+    const view = makeView(st, app.state.activeGame);
+    if (st.net?.role === 'host') {
+        st.seq = (st.seq || 0) + 1;
+        st.net.send({ matchId: st.token, seq: st.seq, fx, view });
+    }
+    push(app, fx, view);
+}
+
+// O anfitrião recusou uma ação do convidado (ex.: chegou atrasada): manda a
+// foto atual para destravar a tela dele.
+function resync(app) {
+    const st = pal(app);
+    if (st?.net?.role !== 'host' || !st.logic) return;
+    st.seq = (st.seq || 0) + 1;
+    st.net.send({ matchId: st.token, seq: st.seq, fx: { fx: 'sync' }, view: makeView(st, app.state.activeGame) });
+}
+
+function remainingClueSlots(cur) {
+    return cur.slots.filter((s, i) => s.type === 'clue' && !cur.picked.includes(i)).length;
+}
+
+function nextTurn(st, cur) {
+    return (cur.turn + 1) % st.players.length;
+}
+
+function nextRound(app) {
+    const st = pal(app);
+    const L = st.logic;
+    const game = app.state.activeGame;
+    const available = L.remaining.map((list, sIdx) => (list.length ? sIdx : -1)).filter(i => i >= 0);
+    if (!available.length) { finishMatch(app); return; }
+
+    const sIdx = available[Math.floor(Math.random() * available.length)];
+    const list = L.remaining[sIdx];
+    const wIdx = list.splice(Math.floor(Math.random() * list.length), 1)[0];
+    const word = game.cards.subjects[sIdx].words[wIdx];
+
+    // Casas numeradas: as N dicas + "Perder a vez" (com mais de 5 dicas),
+    // em ordem sorteada a cada rodada.
+    const slots = shuffle([
+        ...word.clues.slice(0, st.n).map((html, clueIdx) => ({ type: 'clue', clueIdx, html })),
+        ...(hasLoseTurn(st.n) ? [{ type: 'lose' }] : [])
+    ]);
+    // A cada palavra começa um aluno diferente.
+    const starter = L.rounds.length % st.players.length;
+    L.current = { sIdx, wIdx, word, slots, picked: [], revealed: [], wrong: [], turn: starter, phase: 'pick' };
+    emit(app, { fx: 'round' });
+}
+
+function endRound(app, guessed, who) {
+    const st = pal(app);
+    const L = st.logic;
+    const cur = L.current;
+    const game = app.state.activeGame;
+    const points = guessed ? pointsForStep(cur.picked.length, cur.slots.length) : 0;
+    const cpuPoints = st.hasCpu ? MAX_POINTS - points : 0;
+    cur.phase = 'over';
+    if (guessed) L.scores[who] += points;
+    L.cpu += cpuPoints;
+    L.rounds.push({
+        subject: game.cards.subjects[cur.sIdx]?.name || '',
+        word: cur.word.word,
+        guessed,
+        by: guessed ? who : null,
+        cluesUsed: cur.revealed.length,
+        picks: cur.picked.length,
+        points,
+        cpuPoints
+    });
+    emit(app, { fx: 'end', guessed, by: who });
+}
+
+function finishMatch(app, by = null) {
+    const st = pal(app);
+    const L = st?.logic;
+    if (!L || L.finished) return;
+    L.finished = true;
+    // Encerrada no meio de uma palavra: essa palavra não conta.
+    if (L.current && L.current.phase !== 'over') L.current = null;
+    emit(app, { fx: 'finish', by });
+}
+
+// Aplica uma ação de um jogador (deste computador ou, em rede, do convidado).
+// Devolve false quando a ação não vale (fora da vez, chegou atrasada...).
+function hostAction(app, who, action) {
+    const st = pal(app);
+    const L = st?.logic;
+    if (!L || !action) return false;
+    const cur = L.current;
+    switch (action.type) {
+        case 'pick': {
+            const slotIdx = Number(action.slot);
+            if (L.finished || !cur || cur.phase !== 'pick' || cur.turn !== who) return false;
+            const slot = cur.slots[slotIdx];
+            if (!slot || cur.picked.includes(slotIdx)) return false;
+            cur.picked.push(slotIdx);
+            if (slot.type === 'lose') {
+                cur.turn = nextTurn(st, cur);
+                emit(app, { fx: 'pick', slot: slotIdx, isLose: true, by: who });
+                if (!remainingClueSlots(cur)) endRound(app, false, who);
+                return true;
+            }
+            cur.revealed.push({ number: slotIdx + 1, html: slot.html });
+            cur.phase = 'guess';
+            emit(app, { fx: 'pick', slot: slotIdx, isLose: false, by: who });
+            return true;
+        }
+        case 'guess': {
+            const text = String(action.text || '').trim().slice(0, 80);
+            if (L.finished || !cur || cur.phase !== 'guess' || cur.turn !== who || !text) return false;
+            if (isCorrectGuess(text, cur.word)) { endRound(app, true, who); return true; }
+            cur.wrong.push({ text, by: who });
+            cur.phase = 'pick';
+            cur.turn = nextTurn(st, cur);
+            emit(app, { fx: 'wrong', text, by: who });
+            if (!remainingClueSlots(cur)) endRound(app, false, who);
+            return true;
+        }
+        case 'pass': {
+            if (L.finished || !cur || cur.phase !== 'guess' || cur.turn !== who) return false;
+            cur.phase = 'pick';
+            cur.turn = nextTurn(st, cur);
+            emit(app, { fx: 'pass', by: who });
+            if (!remainingClueSlots(cur)) endRound(app, false, who);
+            return true;
+        }
+        case 'next': {
+            if (L.finished || !cur || cur.phase !== 'over') return false;
+            if (!poolSize(L.remaining)) finishMatch(app, who);
+            else nextRound(app);
+            return true;
+        }
+        case 'stop': {
+            if (L.finished || L.rounds.length < MIN_MATCH_WORDS) return false;
+            finishMatch(app, who);
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+// Ação de quem está neste computador: aplica aqui ou, no convidado, manda
+// para o anfitrião (e trava a tela até a resposta chegar).
+function act(app, action) {
+    const st = pal(app);
+    if (!st) return;
+    if (st.net?.role === 'guest') {
+        st.pending = true;
+        renderRoundState(app);
+        st.net.send(action);
+        const token = st.token;
+        clearTimeout(st.pendingTimer);
+        st.pendingTimer = setTimeout(() => {
+            const cur = pal(app);
+            if (cur && cur.token === token && cur.pending) { cur.pending = false; renderRoundState(app); }
+        }, PENDING_TIMEOUT_MS);
+        return;
+    }
+    hostAction(app, st.localIdx, action);
+}
+
+// opts: { players:[{name}], hasCpu, mode, localIdx, net, isTest, gameId }
+function startMatch(app, sourceGame, opts) {
+    app.state.activeGame = JSON.parse(JSON.stringify(sourceGame));
+    const game = app.state.activeGame;
+    const n = Number(game.cards?.numDicas) || 5;
+    const players = (opts.players || []).map(p => ({ name: p.name || 'Jogador' }));
+    app.state.palpite = {
+        token: newToken(),
+        isTest: !!opts.isTest,
+        gameId: opts.gameId ?? sourceGame.id,
+        mode: opts.mode || 'solo',
+        players,
+        hasCpu: opts.hasCpu !== false,
+        localIdx: opts.localIdx ?? 0,
+        net: opts.net || null,
+        n,
+        logic: {
+            remaining: playablePool(game),
+            rounds: [],
+            current: null,
+            scores: players.map(() => 0),
+            cpu: 0,
+            finished: false
+        },
+        view: null,
+        queue: [],
+        busy: false,
+        pending: false,
+        seq: 0
+    };
+    applyCardFontScale(game);
+    prepareTable(app, !!opts.isTest);
+    nextRound(app);
+}
+
+// Convidado da partida em rede: monta só a mesa; a partida chega pronta do
+// anfitrião (receive).
+function startGuest(app, sourceGame, { matchId, view, localIdx = 1, net }) {
+    app.state.activeGame = JSON.parse(JSON.stringify(sourceGame));
+    const game = app.state.activeGame;
+    app.state.palpite = {
+        token: matchId || newToken(),
+        matchId,
+        isTest: false,
+        gameId: sourceGame.id,
+        mode: view?.mode || 'duo',
+        players: (view?.players || []).map(p => ({ name: p.name })),
+        hasCpu: !!view?.hasCpu,
+        localIdx,
+        net,
+        n: Number(view?.n) || Number(game.cards?.numDicas) || 5,
+        logic: null,
+        view: null,
+        queue: [],
+        busy: false,
+        pending: false,
+        seq: 0
+    };
+    applyCardFontScale(game);
+    prepareTable(app, false);
+}
+
+function prepareTable(app, isTest) {
+    if (typeof app.switchView === 'function') app.switchView('player');
+    document.getElementById('back-from-player-btn')?.classList.remove('hidden');
+    document.getElementById('save-from-player-btn')?.classList.toggle('hidden', !isTest);
+    $('palpite-round-overlay')?.classList.add('hidden');
+    const modal = $('modal-palpite-result');
+    if (modal) modal.style.display = 'none';
+    const slot = $('palpite-word-card-slot');
+    if (slot) { slot.dataset.key = ''; slot.innerHTML = ''; }
+    buildScoreboard(app);
+}
+
+// --- API para o link compartilhado (js/play-palpite.js) ---
+export const palpiteEngine = {
+    MIN_MATCH_WORDS,
+    countPlayable,
+    startMatch,
+    // Anfitrião: ação vinda do convidado (jogador `who`).
+    remoteAction(app, who, action) {
+        if (!hostAction(app, who, action)) resync(app);
+    },
+    // Convidado: efeito vindo do anfitrião. Partida nova (outro matchId)
+    // remonta a mesa.
+    receive(app, msg, { game, net, localIdx = 1 } = {}) {
+        if (!msg || !msg.view) return;
+        let st = pal(app);
+        if (!st || st.matchId !== msg.matchId) {
+            startGuest(app, game, { matchId: msg.matchId, view: msg.view, localIdx, net });
+            st = pal(app);
+        }
+        if (msg.seq && msg.seq <= st.seq) return;
+        st.seq = msg.seq || st.seq;
+        st.pending = false;
+        clearTimeout(st.pendingTimer);
+        push(app, msg.fx || { fx: 'sync' }, msg.view);
+    },
+    stop(app) {
+        const st = pal(app);
+        if (st) clearTimeout(st.pendingTimer);
+        app.state.palpite = null;
+    }
+};
+
 // --- Métodos expostos (despachados por js/app.js, ver GAME_METHODS) ---
 
 export const playerMethods = {
@@ -669,7 +1202,7 @@ export const playerMethods = {
         }
         if (this.state.isTestingFromCreator) {
             const name = (this.state.activeUser?.name || '').trim() || 'Professor(a)';
-            startMatch(this, source, name, true);
+            startMatch(this, source, { players: [{ name }], hasCpu: true, isTest: true });
             return;
         }
         let last = '';
@@ -693,7 +1226,7 @@ export const playerMethods = {
         try { localStorage.setItem(LAST_PLAYER_KEY, name); } catch (e) {}
         $('modal-palpite-player').style.display = 'none';
         const source = sourceGameFor(this);
-        if (source) startMatch(this, source, name, false);
+        if (source) startMatch(this, source, { players: [{ name }], hasCpu: true, isTest: false });
     },
 
     palpiteClosePlayerModal: function() {
@@ -704,30 +1237,58 @@ export const playerMethods = {
         if (event.key === 'Enter') { event.preventDefault(); this.palpiteConfirmPlayer(); }
     },
 
-    palpitePickClue: function(slotIdx) { pickClue(this, slotIdx); },
-    palpiteSubmitGuess: function() { submitGuess(this); },
-    palpiteSkipClue: function() { skipClue(this); },
+    palpitePickClue: function(slotIdx) {
+        const st = pal(this);
+        const cur = st?.view?.current;
+        if (!canAct(st) || cur.phase !== 'pick' || cur.picked.includes(slotIdx)) return;
+        act(this, { type: 'pick', slot: slotIdx });
+    },
+
+    palpiteSubmitGuess: function() {
+        const st = pal(this);
+        const cur = st?.view?.current;
+        if (!canAct(st) || cur.phase !== 'guess') return;
+        const input = $('palpite-guess-input');
+        const text = (input?.value || '').trim();
+        if (!text) {
+            shake($('palpite-guess-form'));
+            setHost(this, `Digite a palavra antes de palpitar, ou escolha <strong>${isMulti(st) ? 'Passar a vez' : 'Ver outra dica'}</strong>.`, 'is-warn');
+            input?.focus();
+            return;
+        }
+        act(this, { type: 'guess', text });
+    },
+
+    palpiteSkipClue: function() {
+        const st = pal(this);
+        const cur = st?.view?.current;
+        if (!canAct(st) || cur.phase !== 'guess') return;
+        act(this, { type: 'pass' });
+    },
 
     palpiteNextWord: function() {
         const st = pal(this);
-        if (!st || st.finished) return;
-        if (!wordsLeft(st)) { finishMatch(this); return; }
-        nextRound(this);
+        if (!st?.view || st.view.finished || st.view.current?.phase !== 'over') return;
+        const next = $('palpite-next-btn');
+        if (st.net && next) next.disabled = true;
+        act(this, { type: 'next' });
     },
 
     palpiteStopMatch: function() {
         const st = pal(this);
-        if (!st || st.finished) return;
-        if (st.rounds.length < MIN_MATCH_WORDS) {
-            const missing = MIN_MATCH_WORDS - st.rounds.length;
-            this.showNotification(`A partida tem no mínimo ${MIN_MATCH_WORDS} palavras. Falta${missing === 1 ? '' : 'm'} ${missing} para você poder encerrar.`, 'Ainda não dá para encerrar');
+        const v = st?.view;
+        if (!v || v.finished) return;
+        if (v.rounds.length < MIN_MATCH_WORDS) {
+            const missing = MIN_MATCH_WORDS - v.rounds.length;
+            this.showNotification(`A partida tem no mínimo ${MIN_MATCH_WORDS} palavras. Falta${missing === 1 ? '' : 'm'} ${missing} para ${isMulti(st) ? 'vocês poderem' : 'você poder'} encerrar.`, 'Ainda não dá para encerrar');
             return;
         }
-        const inRound = st.current && st.current.phase !== 'over';
+        const inRound = v.current && v.current.phase !== 'over';
+        const stop = () => act(this, { type: 'stop' });
         if (inRound) {
-            this.showConfirm('Encerrar partida', 'A palavra que está em jogo agora não será contada. Deseja encerrar a partida?', () => finishMatch(this));
+            this.showConfirm('Encerrar partida', `A palavra que está em jogo agora não será contada. Deseja encerrar a partida${st.net ? ' para os dois' : ''}?`, stop);
         } else {
-            finishMatch(this);
+            stop();
         }
     },
 
@@ -736,9 +1297,9 @@ export const playerMethods = {
         const restart = () => {
             $('modal-palpite-result').style.display = 'none';
             const source = sourceGameFor(this);
-            if (source && st) startMatch(this, source, st.playerName, st.isTest);
+            if (source && st) startMatch(this, source, { players: st.players, hasCpu: st.hasCpu, isTest: st.isTest });
         };
-        if (st && !st.finished && st.rounds.length > 0) {
+        if (st?.view && !st.view.finished && st.view.rounds.length > 0) {
             this.showConfirm('Nova partida', 'Começar uma nova partida? Os pontos desta partida serão perdidos.', restart);
         } else {
             restart();
@@ -751,9 +1312,18 @@ export const playerMethods = {
 
     showGameRules: function() {
         const source = this.state.activeGame || this.state.editingGame || {};
+        const st = pal(this);
+        const multi = !!st && isMulti(st);
+        const hasCpu = st ? st.hasCpu : true;
         const n = Number(source.cards?.numDicas) || 5;
         const total = slotCount(n);
         const pts = Array.from({ length: total }, (_, i) => pointsForStep(i + 1, total));
+        const cpuNote = hasCpu
+            ? `O computador fica com 10 menos os pontos de quem acertou em cada palavra (10 se ninguém acertar).`
+            : 'Sem o computador, os pontos que ninguém ganhou não vão para ninguém.';
+        const multiNote = multi
+            ? '<p class="text-xs text-amber-900"><strong>Com 2 alunos:</strong> vocês se revezam na mesma palavra. Na sua vez, escolha um número e dê o palpite (ou passe). Errou, passou ou tirou "Perder a vez": a vez vai para o colega. Quem acertar ganha os pontos da escolha daquele momento, e a cada palavra começa um aluno diferente.</p>'
+            : '';
         const template = `
             <div class="text-left space-y-4">
                 <div>${source.regra || '<p>Regra não definida.</p>'}</div>
@@ -763,7 +1333,8 @@ export const playerMethods = {
                         ${pts.map((p, i) => `<span class="px-2.5 py-1 rounded-full bg-white border border-amber-200 text-xs font-black text-amber-900">${i + 1}ª escolha: ${p}</span>`).join('')}
                         <span class="px-2.5 py-1 rounded-full bg-white border border-amber-200 text-xs font-black text-amber-900">Não acertou: 0</span>
                     </div>
-                    <p class="text-xs text-amber-900">O computador fica com 10 menos os seus pontos em cada palavra.${hasLoseTurn(n) ? ' Um dos números é <strong>"Perder a vez"</strong>: quem tirar esse número fica sem dica e sem palpite nessa vez.' : ''} A partida tem no mínimo ${MIN_MATCH_WORDS} palavras; depois disso, dá para encerrar quando quiser.</p>
+                    <p class="text-xs text-amber-900">${cpuNote}${hasLoseTurn(n) ? ' Um dos números é <strong>"Perder a vez"</strong>: quem tirar esse número fica sem dica e sem palpite nessa vez.' : ''} A partida tem no mínimo ${MIN_MATCH_WORDS} palavras; depois disso, dá para encerrar quando quiser.</p>
+                    ${multiNote}
                 </div>
                 <div class="p-4 bg-sky-50 rounded-2xl border border-sky-200">
                     <p class="text-sm text-sky-900"><i class="fa-solid fa-circle-info mr-1"></i> Acentos, letras maiúsculas e espaços não importam no palpite, mas a palavra precisa estar escrita corretamente.</p>

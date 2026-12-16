@@ -16,14 +16,16 @@
                             <p id="palpite-player-label" class="text-[11px] font-bold text-slate-400 uppercase tracking-widest mt-1">Jogador: -</p>
                         </div>
 
-                        <div class="pl-scoreboard" aria-live="polite">
+                        <!-- Placar: um quadro por aluno + o do computador (quando joga),
+                             montado por buildScoreboard() em js/games/palpite/player.js. -->
+                        <div id="palpite-scoreboard" class="pl-scoreboard" aria-live="polite">
                             <div class="pl-score is-you">
                                 <span class="pl-score-label"><i class="fa-solid fa-user"></i> Você</span>
-                                <span id="palpite-score-you" class="pl-score-value">0</span>
+                                <span class="pl-score-value">0</span>
                             </div>
                             <div class="pl-score is-cpu">
                                 <span class="pl-score-label"><i class="fa-solid fa-robot"></i> Computador</span>
-                                <span id="palpite-score-cpu" class="pl-score-value">0</span>
+                                <span class="pl-score-value">0</span>
                             </div>
                         </div>
 
@@ -139,10 +141,7 @@
                                 <div id="palpite-round-icon" class="pl-result-icon"><i class="fa-solid fa-star"></i></div>
                                 <h3 id="palpite-round-title" class="pl-result-title">Acertou!</h3>
                                 <div id="palpite-round-card" class="pl-result-card"></div>
-                                <div class="pl-result-points">
-                                    <div class="pl-result-points-you"><span>Você</span><strong id="palpite-round-you">+0</strong></div>
-                                    <div class="pl-result-points-cpu"><span>Computador</span><strong id="palpite-round-cpu">+0</strong></div>
-                                </div>
+                                <div id="palpite-round-points" class="pl-result-points"></div>
                                 <p id="palpite-round-note" class="pl-result-note"></p>
                                 <div class="pl-result-actions">
                                     <button id="palpite-end-btn" type="button" onclick="app.palpiteStopMatch()" class="pl-result-secondary"><i class="fa-solid fa-flag-checkered"></i> Encerrar partida</button>

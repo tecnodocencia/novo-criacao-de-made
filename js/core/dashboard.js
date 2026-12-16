@@ -1,5 +1,5 @@
 // js/core/dashboard.js
-import { dbService } from '../database.js?v=8';
+import { dbService } from '../database.js?v=9';
 
 function formatDateTimeBR(dateStr) {
     if (!dateStr) return '';
@@ -8,6 +8,32 @@ function formatDateTimeBR(dateStr) {
     const data = d.toLocaleDateString('pt-BR');
     const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     return `${data} ${hora}`;
+}
+
+// Mensagem de erro do Gerenciar Ranking. `isPalpite`: sem a tabela
+// palpite_ranking (migration não rodada), explica o que fazer.
+function rankingErrorHtml(err, isPalpite) {
+    const missingTable = isPalpite && /palpite_ranking|schema cache|does not exist|42P01|PGRST205/i.test(`${err?.code} ${err?.message}`);
+    return missingTable
+        ? '<p class="text-red-400 text-sm text-center py-6">O ranking das partidas na plataforma ainda não está ativo no banco de dados. Rode o arquivo <strong>supabase-migrations-palpite.sql</strong> no Supabase (SQL Editor).</p>'
+        : '<p class="text-red-400 text-sm text-center py-6">Erro ao carregar ranking: ' + (err?.message || 'erro desconhecido') + '</p>';
+}
+
+// Ranking do Palpite: partidas na plataforma (palpite_ranking) + partidas
+// pelo link compartilhado (public_plays, ver js/play-palpite.js), juntas e
+// ordenadas por pontuação. Uma das fontes pode falhar sem esconder a outra.
+async function palpiteRankingRows(game) {
+    const [platform, link] = await Promise.allSettled([
+        dbService.listarRankingPalpite(game.id),
+        game.share_code ? dbService.listarJogadasLink(game.share_code) : Promise.resolve([])
+    ]);
+    if (platform.status === 'rejected' && link.status === 'rejected') throw platform.reason;
+    if (link.status === 'rejected') console.warn('Ranking do Palpite (link):', link.reason);
+    const rows = [
+        ...(platform.status === 'fulfilled' ? platform.value.map(r => ({ ...r, source: 'plataforma' })) : []),
+        ...(link.status === 'fulfilled' ? link.value.map(r => ({ ...r, source: 'link' })) : [])
+    ].sort((a, b) => (b.score - a.score) || (new Date(a.played_at) - new Date(b.played_at)));
+    return { rows, platformError: platform.status === 'rejected' ? platform.reason : null };
 }
 
 export const dashboardMethods = {
@@ -348,16 +374,13 @@ export const dashboardMethods = {
         const game = this.state.games.find(g => String(g.id) === String(gameId));
         if (!game) return;
 
-        // O Palpite, por enquanto, só é jogado aqui na plataforma (botão Jogar).
-        if (game.model === 'Palpite') {
-            this.showNotification('Por enquanto, o Palpite é jogado aqui na plataforma, pelo botão <strong>Jogar</strong>: antes de cada partida, o jogo pergunta o nome de quem vai jogar, e o resultado entra no ranking (botão amarelo). O link para os alunos jogarem de casa ainda não está disponível.', 'Link do Palpite');
-            return;
-        }
-
-        // O Descarte a Carta tem página pública própria (play-descarte.html),
-        // com partidas contra o computador ou entre alunos em computadores
-        // diferentes; o Código Secreto usa play.html.
-        const playPage = game.model === 'Descarte a Carta' ? 'play-descarte.html' : 'play.html';
+        // O Descarte a Carta e o Palpite têm páginas públicas próprias
+        // (play-descarte.html / play-palpite.html), com partidas contra o
+        // computador ou entre alunos em computadores diferentes; o Código
+        // Secreto usa play.html.
+        const playPage = game.model === 'Descarte a Carta' ? 'play-descarte.html'
+            : game.model === 'Palpite' ? 'play-palpite.html'
+            : 'play.html';
 
         try {
             let shareCode = game.share_code;
@@ -375,6 +398,8 @@ export const dashboardMethods = {
             const desc = document.getElementById('modal-share-desc');
             if (desc) desc.innerText = game.model === 'Descarte a Carta'
                 ? 'Qualquer pessoa com este link pode jogar sem precisar de conta: contra o computador, ou com um colega, cada um no seu computador, abrindo este mesmo link. As vitórias ficam no ranking do jogo.'
+                : game.model === 'Palpite'
+                ? 'Qualquer pessoa com este link pode jogar sem precisar de conta: 1 aluno + computador, 2 alunos + computador ou 2 alunos sem computador (cada um no seu computador, abrindo este mesmo link — a partida só começa com os dois na sala). As pontuações ficam no ranking do jogo.'
                 : 'Qualquer pessoa com este link pode jogar sem precisar de conta. Os resultados ficam no ranking do jogo.';
             document.getElementById('modal-share').style.display = 'flex';
         } catch (err) {
@@ -445,7 +470,7 @@ export const dashboardMethods = {
         document.getElementById('modal-ranking-game-name').innerText = game.name || 'Jogo';
         const desc = document.getElementById('modal-ranking-desc');
         if (desc) desc.innerText = isPalpite
-            ? 'Partidas jogadas aqui na plataforma, ordenadas por pontuação.'
+            ? 'Partidas jogadas aqui na plataforma e pelo link compartilhado, ordenadas por pontuação.'
             : 'Jogadores que venceram este jogo pelo link público, ordenados por pontuação.';
         document.getElementById('modal-ranking').style.display = 'flex';
         await this.refreshRankingManageList();
@@ -460,12 +485,18 @@ export const dashboardMethods = {
 
         try {
             const isPalpite = game.model === 'Palpite';
-            const rows = isPalpite
-                ? await dbService.listarRankingPalpite(game.id)
-                : await dbService.listarRankingCompletoJogo(game.share_code);
+            let notice = '';
+            let rows;
+            if (isPalpite) {
+                const palpite = await palpiteRankingRows(game);
+                rows = palpite.rows;
+                if (palpite.platformError) notice = rankingErrorHtml(palpite.platformError, true);
+            } else {
+                rows = await dbService.listarRankingCompletoJogo(game.share_code);
+            }
 
             if (rows.length === 0) {
-                list.innerHTML = '<p class="text-slate-400 text-sm text-center py-8">Nenhum jogador no ranking deste jogo ainda.</p>';
+                list.innerHTML = notice || '<p class="text-slate-400 text-sm text-center py-8">Nenhum jogador no ranking deste jogo ainda.</p>';
                 return;
             }
 
@@ -474,11 +505,13 @@ export const dashboardMethods = {
             const descarteModes = { 1: '1 aluno + computador', 2: '2 alunos + computador', 3: '2 alunos, sem computador' };
             const isDescarte = game.model === 'Descarte a Carta';
             const detail = r => isPalpite
-                ? `${r.score} pts &bull; computador ${r.computer_score} &bull; ${r.words_guessed}/${r.words_played} palavras`
+                ? (r.source === 'link'
+                    ? `${r.score} pts &bull; pelo link, ${descarteModes[r.difficulty_level] || ''} &bull; ${r.attempts_used} palavra${r.attempts_used !== 1 ? 's' : ''}`
+                    : `${r.score} pts &bull; na plataforma &bull; computador ${r.computer_score} &bull; ${r.words_guessed}/${r.words_played} palavras`)
                 : isDescarte
                 ? `${r.score} pts &bull; ${descarteModes[r.difficulty_level] || ''}`
                 : `${r.score} pts &bull; ${r.attempts_used} tentativa${r.attempts_used !== 1 ? 's' : ''} &bull; Nível ${r.difficulty_level}`;
-            list.innerHTML = rows.map((r, idx) => `
+            list.innerHTML = notice + rows.map((r, idx) => `
                 <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
                     <span class="text-sm font-black text-slate-400 w-5 text-center shrink-0">${idx + 1}</span>
                     <div class="flex-1 min-w-0">
@@ -486,24 +519,22 @@ export const dashboardMethods = {
                         <p class="text-[11px] text-slate-400">${detail(r)}</p>
                         <p class="text-[11px] text-slate-400">${formatDateTimeBR(r.played_at)}</p>
                     </div>
-                    <button onclick="app.removeRankingEntry('${r.id}')" class="text-red-500 hover:bg-red-100 rounded-xl p-2 shrink-0 transition" title="Remover este jogador do ranking">
+                    <button onclick="app.removeRankingEntry('${r.id}', '${r.source || ''}')" class="text-red-500 hover:bg-red-100 rounded-xl p-2 shrink-0 transition" title="Remover este jogador do ranking">
                         <i class="fa-solid fa-trash"></i>
                     </button>
                 </div>
             `).join('');
         } catch (err) {
             console.error(err);
-            const missingTable = game.model === 'Palpite' && /palpite_ranking|schema cache|does not exist|42P01|PGRST205/i.test(`${err?.code} ${err?.message}`);
-            list.innerHTML = missingTable
-                ? '<p class="text-red-400 text-sm text-center py-6">O ranking do Palpite ainda não está ativo no banco de dados. Rode o arquivo <strong>supabase-migrations-palpite.sql</strong> no Supabase (SQL Editor).</p>'
-                : '<p class="text-red-400 text-sm text-center py-6">Erro ao carregar ranking: ' + err.message + '</p>';
+            list.innerHTML = rankingErrorHtml(err, game.model === 'Palpite');
         }
     },
 
-    removeRankingEntry: async function(playId) {
+    // source: 'link' (public_plays) ou '' / 'plataforma' (palpite_ranking, só no Palpite).
+    removeRankingEntry: async function(playId, source = '') {
         const game = this.state.games.find(g => String(g.id) === String(this.state.rankingManageGameId));
         try {
-            if (game?.model === 'Palpite') await dbService.removerRankingPalpite(playId);
+            if (game?.model === 'Palpite' && source !== 'link') await dbService.removerRankingPalpite(playId);
             else await dbService.removerPartidaRanking(playId);
             await this.refreshRankingManageList();
         } catch (err) {
@@ -521,8 +552,17 @@ export const dashboardMethods = {
             `Tem certeza que deseja apagar TODO o ranking de "${game.name}"? Todos os jogadores registrados serão removidos permanentemente. Essa ação não pode ser desfeita.`,
             async () => {
                 try {
-                    if (game.model === 'Palpite') await dbService.limparRankingPalpite(game.id);
-                    else await dbService.limparRankingJogo(game.share_code);
+                    if (game.model === 'Palpite') {
+                        // Palpite: partidas da plataforma e do link.
+                        const results = await Promise.allSettled([
+                            dbService.limparRankingPalpite(game.id),
+                            game.share_code ? dbService.limparRankingJogo(game.share_code) : Promise.resolve()
+                        ]);
+                        const failed = results.filter(r => r.status === 'rejected');
+                        if (failed.length === results.length) throw failed[0].reason;
+                    } else {
+                        await dbService.limparRankingJogo(game.share_code);
+                    }
                     await this.refreshRankingManageList();
                 } catch (err) {
                     console.error(err);
