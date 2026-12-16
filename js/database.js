@@ -174,14 +174,14 @@ export const dbService = {
     },
 
     /**
-     * Retorna o ranking de um jogo compartilhado (top 20, só vitórias).
+     * Retorna o ranking de um jogo compartilhado (top 20). Entram todas as
+     * partidas, inclusive as de 0 ponto (derrotas).
      */
     async listarRankingJogo(shareCode) {
         const { data, error } = await supabase
             .from('public_plays')
             .select('*')
             .eq('share_code', shareCode)
-            .eq('won', true)
             .order('score', { ascending: false })
             .order('played_at', { ascending: true })
             .limit(20)
@@ -191,29 +191,12 @@ export const dbService = {
     },
 
     /**
-     * Retorna TODO o ranking de um jogo compartilhado (só vitórias, sem limite
-     * de 20) — usado pelo painel "Gerenciar Ranking" do dashboard, onde o
-     * professor precisa ver e remover qualquer jogador, não só o Top 20.
+     * Retorna TODO o ranking de um jogo compartilhado (sem limite de 20) —
+     * usado pelo painel "Gerenciar Ranking" do dashboard, onde o professor
+     * precisa ver e remover qualquer jogador, não só o Top 20. Em todos os
+     * jogos entram todas as partidas, inclusive as de 0 ponto (derrotas).
      */
     async listarRankingCompletoJogo(shareCode) {
-        const { data, error } = await supabase
-            .from('public_plays')
-            .select('*')
-            .eq('share_code', shareCode)
-            .eq('won', true)
-            .order('score', { ascending: false })
-            .order('played_at', { ascending: true })
-
-        if (error) throw error
-        return data || []
-    },
-
-    /**
-     * Todas as partidas de um jogo compartilhado, vitórias e derrotas — o
-     * Palpite (link: play-palpite.html) ranqueia pela pontuação de qualquer
-     * partida, não só das vitórias.
-     */
-    async listarJogadasLink(shareCode) {
         const { data, error } = await supabase
             .from('public_plays')
             .select('*')

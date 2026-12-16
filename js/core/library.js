@@ -1,5 +1,5 @@
 // js/core/library.js
-import { dbService } from '../database.js?v=9';
+import { dbService } from '../database.js?v=10';
 import { imageBankFolders } from './imageBank.js?v=1';
 
 function findBankFolder(key) {

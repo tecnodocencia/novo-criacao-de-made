@@ -1,5 +1,5 @@
 // js/core/auth.js
-import { dbService } from '../database.js?v=9';
+import { dbService } from '../database.js?v=10';
 
 export const authMethods = {
     init: async function() {

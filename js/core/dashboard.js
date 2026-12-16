@@ -1,5 +1,5 @@
 // js/core/dashboard.js
-import { dbService } from '../database.js?v=9';
+import { dbService } from '../database.js?v=10';
 
 function formatDateTimeBR(dateStr) {
     if (!dateStr) return '';
@@ -25,7 +25,7 @@ function rankingErrorHtml(err, isPalpite) {
 async function palpiteRankingRows(game) {
     const [platform, link] = await Promise.allSettled([
         dbService.listarRankingPalpite(game.id),
-        game.share_code ? dbService.listarJogadasLink(game.share_code) : Promise.resolve([])
+        game.share_code ? dbService.listarRankingCompletoJogo(game.share_code) : Promise.resolve([])
     ]);
     if (platform.status === 'rejected' && link.status === 'rejected') throw platform.reason;
     if (link.status === 'rejected') console.warn('Ranking do Palpite (link):', link.reason);
@@ -397,10 +397,10 @@ export const dashboardMethods = {
             document.getElementById('modal-share-game-name').innerText = game.name || 'Jogo';
             const desc = document.getElementById('modal-share-desc');
             if (desc) desc.innerText = game.model === 'Descarte a Carta'
-                ? 'Qualquer pessoa com este link pode jogar sem precisar de conta: contra o computador, ou com um colega, cada um no seu computador, abrindo este mesmo link. As vitórias ficam no ranking do jogo.'
+                ? 'Qualquer pessoa com este link pode jogar sem precisar de conta: contra o computador, ou com um colega, cada um no seu computador, abrindo este mesmo link. Os resultados ficam no ranking do jogo, inclusive de quem fez 0 ponto.'
                 : game.model === 'Palpite'
                 ? 'Qualquer pessoa com este link pode jogar sem precisar de conta: 1 aluno + computador, 2 alunos + computador ou 2 alunos sem computador (cada um no seu computador, abrindo este mesmo link — a partida só começa com os dois na sala). As pontuações ficam no ranking do jogo.'
-                : 'Qualquer pessoa com este link pode jogar sem precisar de conta. Os resultados ficam no ranking do jogo.';
+                : 'Qualquer pessoa com este link pode jogar sem precisar de conta. Os resultados ficam no ranking do jogo, inclusive de quem fez 0 ponto.';
             document.getElementById('modal-share').style.display = 'flex';
         } catch (err) {
             console.error(err);
@@ -471,7 +471,7 @@ export const dashboardMethods = {
         const desc = document.getElementById('modal-ranking-desc');
         if (desc) desc.innerText = isPalpite
             ? 'Partidas jogadas aqui na plataforma e pelo link compartilhado, ordenadas por pontuação.'
-            : 'Jogadores que venceram este jogo pelo link público, ordenados por pontuação.';
+            : 'Jogadores que jogaram pelo link público, ordenados por pontuação (quem fez 0 ponto também aparece).';
         document.getElementById('modal-ranking').style.display = 'flex';
         await this.refreshRankingManageList();
     },
@@ -509,8 +509,8 @@ export const dashboardMethods = {
                     ? `${r.score} pts &bull; pelo link, ${descarteModes[r.difficulty_level] || ''} &bull; ${r.attempts_used} palavra${r.attempts_used !== 1 ? 's' : ''}`
                     : `${r.score} pts &bull; na plataforma &bull; computador ${r.computer_score} &bull; ${r.words_guessed}/${r.words_played} palavras`)
                 : isDescarte
-                ? `${r.score} pts &bull; ${descarteModes[r.difficulty_level] || ''}`
-                : `${r.score} pts &bull; ${r.attempts_used} tentativa${r.attempts_used !== 1 ? 's' : ''} &bull; Nível ${r.difficulty_level}`;
+                ? `${r.score} pts &bull; ${descarteModes[r.difficulty_level] || ''}${r.won ? '' : ' &bull; não venceu'}`
+                : `${r.score} pts &bull; ${r.attempts_used} tentativa${r.attempts_used !== 1 ? 's' : ''} &bull; Nível ${r.difficulty_level}${r.won ? '' : ' &bull; não acertou o código'}`;
             list.innerHTML = notice + rows.map((r, idx) => `
                 <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
                     <span class="text-sm font-black text-slate-400 w-5 text-center shrink-0">${idx + 1}</span>

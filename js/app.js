@@ -1,17 +1,17 @@
 // js/app.js
-import { dbService } from './database.js?v=9';
+import { dbService } from './database.js?v=10';
 import { state } from './core/state.js?v=6';
 import { utilsMethods } from './core/utils.js?v=9';
-import { authMethods } from './core/auth.js?v=11';
-import { dashboardMethods } from './core/dashboard.js?v=32';
-import { libraryMethods } from './core/library.js?v=12';
-import { editorShellMethods, frontDesigns, backDesigns } from './core/editorShell.js?v=36';
+import { authMethods } from './core/auth.js?v=12';
+import { dashboardMethods } from './core/dashboard.js?v=33';
+import { libraryMethods } from './core/library.js?v=13';
+import { editorShellMethods, frontDesigns, backDesigns } from './core/editorShell.js?v=37';
 import { modalMethods } from './core/modals.js?v=1';
 import { gameTourMethods } from './core/gameTour.js?v=13';
 import { getGame } from './games/registry.js?v=1';
 import './games/codigo-secreto/index.js?v=15';
 import './games/descarte/index.js?v=42';
-import './games/palpite/index.js?v=7';
+import './games/palpite/index.js?v=8';
 
 // Métodos que pertencem ao modelo de jogo ativo ("Código Secreto" e
 // "Descarte a Carta" hoje). app.js não implementa o comportamento: delega para o

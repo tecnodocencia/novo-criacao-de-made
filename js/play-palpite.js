@@ -13,7 +13,7 @@
 import { supabase } from './supabase.js?v=2';
 import { utilsMethods } from './core/utils.js?v=9';
 import { modalMethods } from './core/modals.js?v=1';
-import { playerMethods, palpiteEngine as engine } from './games/palpite/player.js?v=6';
+import { playerMethods, palpiteEngine as engine } from './games/palpite/player.js?v=7';
 import { joinLobby, joinMatch, uid } from './games/descarte/net.js?v=2';
 
 const NET_PREFIX = 'palpite';

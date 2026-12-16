@@ -638,9 +638,12 @@ async function openSolutionModal(result) {
     await savePublicScore(score, attemptsUsed, won);
 
     // Atualiza o subtítulo com a colocação, se o cálculo terminou a tempo
-    if (won && gs.currentResult && gs.currentResult.rank) {
-        document.getElementById('solution-play-subtitle').innerText =
-            `${attemptsUsed} tentativa${attemptsUsed !== 1 ? 's' : ''} — Pontuação: ${score} pts — Você ficou em ${gs.currentResult.rank}º lugar de ${gs.currentResult.totalPlayers}`;
+    // (quem não acertou também entra no ranking, com 0 ponto).
+    if (gs.currentResult && gs.currentResult.rank) {
+        const place = `${gs.currentResult.rank}º lugar de ${gs.currentResult.totalPlayers}`;
+        document.getElementById('solution-play-subtitle').innerText = won
+            ? `${attemptsUsed} tentativa${attemptsUsed !== 1 ? 's' : ''} — Pontuação: ${score} pts — Você ficou em ${place}`
+            : `Não foi dessa vez (${score} pts — ${place} no ranking). O código era:`;
     }
 }
 
@@ -703,7 +706,7 @@ async function savePublicScore(score, attemptsUsed, won) {
 
         if (error) throw error;
 
-        if (won && data && gs.currentResult) {
+        if (data && gs.currentResult) {
             const rankInfo = await computePlayerRank(data);
             if (rankInfo) {
                 gs.currentResult.rank = rankInfo.rank;
@@ -723,15 +726,13 @@ async function computePlayerRank(playRow) {
             .from('public_plays')
             .select('id', { count: 'exact', head: true })
             .eq('share_code', gs.shareCode)
-            .eq('won', true)
             .or(`score.gt.${playRow.score},and(score.eq.${playRow.score},played_at.lt.${playRow.played_at})`);
         if (errBetter) throw errBetter;
 
         const { count: total, error: errTotal } = await supabase
             .from('public_plays')
             .select('id', { count: 'exact', head: true })
-            .eq('share_code', gs.shareCode)
-            .eq('won', true);
+            .eq('share_code', gs.shareCode);
         if (errTotal) throw errTotal;
 
         return { rank: (better || 0) + 1, total: total || 0 };
@@ -753,8 +754,8 @@ async function showRanking() {
         const icon = r.won ? 'fa-trophy text-amber-400' : 'fa-face-sad-tear text-slate-400';
         const bg = r.won ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200';
         const txtColor = r.won ? 'text-emerald-600' : 'text-slate-500';
-        const rankLine = (r.won && r.rank)
-            ? `<p class="text-sm font-black text-emerald-700 mt-1"><i class="fa-solid fa-ranking-star mr-1"></i>Você ficou em ${r.rank}º lugar${r.totalPlayers ? ' de ' + r.totalPlayers : ''}</p>`
+        const rankLine = r.rank
+            ? `<p class="text-sm font-black ${r.won ? 'text-emerald-700' : 'text-slate-600'} mt-1"><i class="fa-solid fa-ranking-star mr-1"></i>Você ficou em ${r.rank}º lugar${r.totalPlayers ? ' de ' + r.totalPlayers : ''}</p>`
             : '';
         document.getElementById('player-result').innerHTML = `
             <div class="${bg} border rounded-2xl p-4 text-center mb-4">
@@ -775,7 +776,6 @@ async function showRanking() {
             .from('public_plays')
             .select('*')
             .eq('share_code', gs.shareCode)
-            .eq('won', true)
             .order('score', { ascending: false })
             .order('played_at', { ascending: true })
             .limit(20);
@@ -783,7 +783,7 @@ async function showRanking() {
         if (error) throw error;
 
         if (!data || data.length === 0) {
-            list.innerHTML = '<p class="text-slate-400 text-sm text-center py-8">Nenhuma vitória registrada ainda. Seja o primeiro!</p>';
+            list.innerHTML = '<p class="text-slate-400 text-sm text-center py-8">Ninguém jogou ainda. Seja o primeiro!</p>';
             return;
         }
 
@@ -811,10 +811,10 @@ async function showRanking() {
                     </div>
                     <div class="flex-1 min-w-0">
                         <p class="font-bold text-slate-800 truncate text-sm">${escapeHtml(play.player_name)}${isCurrentPlayer ? ' <span style="color:#047857;font-size:calc(10px * var(--play-font-scale));">(você)</span>' : ''}</p>
-                        <p class="text-[11px] text-slate-400">${play.attempts_used} tentativa${play.attempts_used !== 1 ? 's' : ''} &bull; Nível ${play.difficulty_level} &bull; ${play.code_size} cartas</p>
+                        <p class="text-[11px] text-slate-400">${play.attempts_used} tentativa${play.attempts_used !== 1 ? 's' : ''} &bull; Nível ${play.difficulty_level} &bull; ${play.code_size} cartas${play.won ? '' : ' &bull; não acertou o código'}</p>
                         <p class="text-[11px] text-slate-400">${formatDateTimeBR(play.played_at)}</p>
                     </div>
-                    <span class="font-black text-emerald-600 text-lg shrink-0">${play.score}</span>
+                    <span class="font-black ${play.won ? 'text-emerald-600' : 'text-slate-400'} text-lg shrink-0">${play.score}</span>
                 </div>
             `;
         }).join('');

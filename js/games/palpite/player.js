@@ -40,7 +40,7 @@ import {
 } from './model.js?v=5';
 import { wordCardHtml, clueCardHtml, revealedClueHtml, fillClueFace, escapeHtml } from './cards.js?v=6';
 import { applyCardFontScale } from '../../core/cardStyle.js?v=2';
-import { dbService } from '../../database.js?v=9';
+import { dbService } from '../../database.js?v=10';
 
 const LAST_PLAYER_KEY = 'made.palpite.lastPlayer';
 const DRAW_SPIN_MS = 1100;
